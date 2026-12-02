@@ -1,0 +1,157 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from "vue";
+import AppSidebar from "./components/AppSidebar.vue";
+import ContainersView from "./components/ContainersView.vue";
+import StorageView from "./components/StorageView.vue";
+import BuildsView from "./components/BuildsView.vue";
+import ContainerDrawer, { type DrawerTab } from "./components/ContainerDrawer.vue";
+import CommandPalette from "./components/CommandPalette.vue";
+import { useDrydock } from "./composables/useDrydock";
+import type { ContainerSummary } from "../bindings/drydock/internal/domain/models.js";
+
+const {
+  activeTab,
+  runtime,
+  contexts,
+  containers,
+  containerStats,
+  images,
+  volumes,
+  customGroups,
+  builds,
+  liveBuildLogs,
+  diskUsage,
+  pendingAction,
+  errorMessage,
+  pruneFeedback,
+  refreshAll,
+  createContainer,
+  runContainerAction,
+  runBatchAction,
+  saveGroup,
+  deleteGroup,
+  pickDirectory,
+  startBuild,
+  cancelBuild,
+  fetchLogs,
+  inspectContainer,
+  getTerminalSession,
+  switchContext,
+  pruneSelective,
+  removeImage,
+  removeVolume,
+  getMCPConfig,
+  toggleColima,
+} = useDrydock();
+
+const drawerContainer = ref<ContainerSummary | null>(null);
+const drawerTab = ref<DrawerTab>("logs");
+const paletteOpen = ref(false);
+
+function openDrawer(container: ContainerSummary, tab: DrawerTab) {
+  drawerContainer.value = container;
+  drawerTab.value = tab;
+}
+
+async function handleCopyMcp() {
+  const json = await getMCPConfig();
+  await navigator.clipboard.writeText(json);
+}
+
+function onGlobalKeyDown(e: KeyboardEvent) {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    paletteOpen.value = !paletteOpen.value;
+  }
+}
+
+onMounted(() => window.addEventListener("keydown", onGlobalKeyDown));
+onUnmounted(() => window.removeEventListener("keydown", onGlobalKeyDown));
+
+const runningCount = computed(
+  () => containers.value.filter((c) => c.state === "running").length
+);
+</script>
+
+<template>
+  <div class="flex h-screen w-screen overflow-hidden bg-surface text-zinc-100">
+    <AppSidebar
+      v-model:activeTab="activeTab"
+      :runtime="runtime"
+      :contexts="contexts"
+      :container-count="containers.length"
+      :running-count="runningCount"
+      :colima-busy="pendingAction?.target === 'colima'"
+      :get-mcp-config="getMCPConfig"
+      @toggle-colima="toggleColima"
+      @switch-context="switchContext"
+      @open-palette="paletteOpen = true"
+      @refresh="refreshAll"
+    />
+
+    <main class="flex min-w-0 flex-1 flex-col overflow-hidden">
+      <div
+        v-if="errorMessage"
+        class="border-b border-red-500/30 bg-red-500/10 px-6 py-2 text-xs text-red-300"
+      >
+        {{ errorMessage }}
+      </div>
+
+      <ContainersView
+        v-if="activeTab === 'containers'"
+        :containers="containers"
+        :container-stats="containerStats"
+        :custom-groups="customGroups"
+        :pending-action="pendingAction"
+        :runtime-running="Boolean(runtime?.running)"
+        :fetch-logs="fetchLogs"
+        :run-action="runContainerAction"
+        :run-batch-action="runBatchAction"
+        :save-group="saveGroup"
+        :delete-group="deleteGroup"
+        :create-container="createContainer"
+        @open-drawer="openDrawer"
+      />
+
+      <StorageView
+        v-else-if="activeTab === 'storage'"
+        :disk-usage="diskUsage"
+        :images="images"
+        :volumes="volumes"
+        :prune-feedback="pruneFeedback"
+        :pending-action="pendingAction"
+        :run-prune-selective="pruneSelective"
+        :remove-image="removeImage"
+        :remove-volume="removeVolume"
+      />
+
+      <BuildsView
+        v-else
+        :builds="builds"
+        :live-logs="liveBuildLogs"
+        :starting="pendingAction?.target === 'build-start'"
+        :pick-directory="pickDirectory"
+        :start-build="startBuild"
+        :cancel-build="cancelBuild"
+      />
+    </main>
+
+    <ContainerDrawer
+      :container="drawerContainer"
+      :initial-tab="drawerTab"
+      :fetch-logs="fetchLogs"
+      :inspect-container="inspectContainer"
+      :get-terminal-session="getTerminalSession"
+      @close="drawerContainer = null"
+    />
+
+    <CommandPalette
+      :open="paletteOpen"
+      :containers="containers"
+      @close="paletteOpen = false"
+      @navigate="activeTab = $event"
+      @open-drawer="openDrawer"
+      @copy-mcp="handleCopyMcp"
+    />
+  </div>
+</template>
