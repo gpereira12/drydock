@@ -63,7 +63,7 @@ Drydock follows **Clean Architecture (Policy vs. Detail)** so the UI never coupl
 ### Option 1: Homebrew (macOS — Recommended)
 Once published to your tap:
 ```bash
-brew tap <your-user>/tap
+brew tap gpereira12/tap
 brew install --cask drydock
 ```
 *(See [`docs/homebrew-cask.rb`](docs/homebrew-cask.rb) for the tap template.)*
@@ -133,16 +133,24 @@ Add it to **Cursor**, **Antigravity**, or **Claude Desktop**:
 
 ---
 
-## Roadmap (`v0.1` MVP)
-- [x] Auto-discovery for Colima, Docker Contexts, Linux, and Windows sockets
-- [x] Containers grouped by Docker Compose stack (`Start`, `Stop`, `Restart`, `Remove`)
-- [x] Real-time Logs Drawer
-- [x] Disk usage breakdown (`/system/df`) & 1-click Prune
-- [x] Colima runtime status & Start/Stop controls + System Tray
-- [ ] Live CPU / RAM streaming stats per container
-- [ ] Interactive `exec` terminal (`xterm.js`)
-- [ ] Visual Dockerfile / Compose build runner
-- [ ] Command Palette (`Cmd+K`)
+## Roadmap
+
+### Shipped (`v0.4.0`)
+- [x] Auto-discovery & live switcher for Colima, Docker Contexts, Linux, and Windows sockets
+- [x] Containers grouped by Docker Compose stack, Image namespace, or Custom User Groups (`Start`/`Stop`/`Restart` individual & batch)
+- [x] Create Container modal with Smart Pull (auto-pulls missing images)
+- [x] Live CPU & RAM stats per container
+- [x] Container Drawer: real-time **Logs**, embedded **Terminal** (`xterm.js`), and **Inspect** (Env Vars with secret masking, Mounts, Networks)
+- [x] Visual Dockerfile & Docker Compose **Builds** runner with live BuildKit output and cancellation
+- [x] Storage & Maintenance: `/system/df` breakdown, selective **Prune** (including Build Cache), and individual Image & Volume removal
+- [x] Command Palette (`Cmd+K` / `Ctrl+K`) & native System Tray
+- [x] Built-in MCP Server (`drydock mcp`) with 9 tools, `--read-only` mode, and 1-click Copy MCP Config
+
+### Next (`v1.0+`)
+- [ ] Remote Docker hosts over SSH (`ssh://`)
+- [ ] Podman socket support
+- [ ] Network topology & port-conflict detector
+- [ ] Per-group MCP security policies
 
 ---
 

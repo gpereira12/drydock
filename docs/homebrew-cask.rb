@@ -3,14 +3,14 @@
 cask "drydock" do
   arch arm: "arm64", intel: "amd64"
 
-  version "0.1.0"
+  version "0.4.0"
   sha256 arm:   "REPLACE_WITH_ARM64_SHA256",
          intel: "REPLACE_WITH_AMD64_SHA256"
 
-  url "https://github.com/<YOUR_GITHUB_USER>/drydock/releases/download/v#{version}/drydock-darwin-#{arch}.zip"
+  url "https://github.com/gpereira12/drydock/releases/download/v#{version}/drydock-darwin-#{arch}.zip"
   name "Drydock"
   desc "Lightweight, open-source desktop client for Docker and Colima"
-  homepage "https://github.com/<YOUR_GITHUB_USER>/drydock"
+  homepage "https://github.com/gpereira12/drydock"
 
   app "drydock.app", target: "Drydock.app"
 
