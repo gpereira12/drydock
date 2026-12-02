@@ -59,6 +59,53 @@ export function useDrydock() {
   const unsubs: (() => void)[] = [];
 
   async function refreshAll() {
+    if (typeof window !== "undefined" && window.location.search.includes("demo=1")) {
+      runtime.value = {
+        name: "Colima",
+        running: true,
+        socketPath: "unix:///Users/dev/.colima/default/docker.sock",
+        dockerVersion: "29.5.2",
+        message: "Colima is running",
+      };
+      contexts.value = [
+        { name: "colima", host: "unix:///Users/dev/.colima/default/docker.sock", active: true },
+        { name: "default", host: "unix:///var/run/docker.sock", active: false },
+      ];
+      containers.value = [
+        { id: "c1", shortId: "8f3a1c2d9e4b", name: "acme-api-gateway-1", image: "nginx:1.27-alpine", state: "running", status: "Up 4 hours (healthy)", composeProject: "acme-platform", composeService: "gateway", ports: ["8080:80/tcp"], createdAt: 1700000000 },
+        { id: "c2", shortId: "4b9e2a1f7c8d", name: "acme-backend-api-1", image: "acme/backend-api:latest", state: "running", status: "Up 4 hours (healthy)", composeProject: "acme-platform", composeService: "api", ports: ["3000:3000/tcp"], createdAt: 1700000000 },
+        { id: "c3", shortId: "7d1c5e9a3b2f", name: "acme-worker-queue-1", image: "acme/worker:latest", state: "running", status: "Up 2 hours", composeProject: "acme-platform", composeService: "worker", ports: [], createdAt: 1700000000 },
+        { id: "c4", shortId: "2a6f8c4e1d9b", name: "postgres-16-local", image: "postgres:16-alpine", state: "running", status: "Up 3 days (healthy)", composeProject: "local-infra", composeService: "postgres", ports: ["5432:5432/tcp"], createdAt: 1700000000 },
+        { id: "c5", shortId: "9c4e7b2a5f1d", name: "redis-7-cache", image: "redis:7-alpine", state: "running", status: "Up 3 days", composeProject: "local-infra", composeService: "redis", ports: ["6379:6379/tcp"], createdAt: 1700000000 },
+        { id: "c6", shortId: "5e2b9d4c8a1f", name: "mailpit-dev", image: "axllent/mailpit:latest", state: "exited", status: "Exited (0) 2 hours ago", composeProject: "local-infra", composeService: "mailpit", ports: ["8025:8025/tcp"], createdAt: 1700000000 },
+      ];
+      containerStats.value = {
+        c1: { cpuPercent: 0.4, memoryUsage: 24 * 1024 * 1024, memoryLimit: 4 * 1024 * 1024 * 1024 },
+        c2: { cpuPercent: 3.2, memoryUsage: 186 * 1024 * 1024, memoryLimit: 4 * 1024 * 1024 * 1024 },
+        c3: { cpuPercent: 1.8, memoryUsage: 142 * 1024 * 1024, memoryLimit: 4 * 1024 * 1024 * 1024 },
+        c4: { cpuPercent: 0.9, memoryUsage: 248 * 1024 * 1024, memoryLimit: 4 * 1024 * 1024 * 1024 },
+        c5: { cpuPercent: 0.2, memoryUsage: 38 * 1024 * 1024, memoryLimit: 4 * 1024 * 1024 * 1024 },
+      };
+      diskUsage.value = {
+        imagesSize: 3.4 * 1024 * 1024 * 1024,
+        imagesCount: 14,
+        containersSize: 412 * 1024 * 1024,
+        containersCount: 6,
+        volumesSize: 1.2 * 1024 * 1024 * 1024,
+        volumesCount: 5,
+        buildCacheSize: 2.1 * 1024 * 1024 * 1024,
+        totalSize: 7.1 * 1024 * 1024 * 1024,
+      };
+      images.value = [
+        { id: "sha256:1", shortId: "8f3a1c2d9e4b", repoTags: ["nginx:1.27-alpine"], size: 44 * 1024 * 1024, created: 1700000000 },
+        { id: "sha256:2", shortId: "2a6f8c4e1d9b", repoTags: ["postgres:16-alpine"], size: 248 * 1024 * 1024, created: 1700000000 },
+      ];
+      volumes.value = [
+        { name: "local-infra_pgdata", driver: "local", mountpoint: "/var/lib/docker/volumes/local-infra_pgdata/_data", createdAt: "2026-11-28" },
+      ];
+      return;
+    }
+
     errorMessage.value = null;
     try {
       const [rt, groups, buildList, ctxList] = await Promise.all([

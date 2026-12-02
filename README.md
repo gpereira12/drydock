@@ -23,6 +23,17 @@ Drydock gives you a fast, enterprise-grade visual interface (~45–75 MB RAM) ov
 
 ---
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/containers.png" alt="Drydock Containers View" width="100%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/storage.png" alt="Drydock Storage &amp; Maintenance View" width="100%" />
+</p>
+
+---
+
 ## Architecture
 
 Drydock follows **Clean Architecture (Policy vs. Detail)** so the UI never couples directly to Docker's wire protocol or a specific VM provider:
