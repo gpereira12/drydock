@@ -9,30 +9,17 @@
     <img src="https://img.shields.io/badge/Tailwind_CSS-v4-38BDF8.svg?style=flat-square" alt="Tailwind CSS v4" />
   </p>
   <p>
+    <a href="docs/COMPARISON.md">Why Drydock? (Comparison)</a> •
     <a href="docs/ARCHITECTURE.md">Architecture &amp; Decisions</a> •
-    <a href="docs/BRAND.md">Brand Guidelines &amp; Assets</a>
+    <a href="docs/BRAND.md">Brand Guidelines</a>
   </p>
 </div>
 
-**An open-source desktop client for Docker & Colima — built with Wails v3 (Go), Vue 3, and Tailwind CSS v4.**
+**An open-source, cross-platform desktop client for Docker & Colima — built with Wails v3 (Go), Vue 3, and Tailwind CSS v4.**
 
-Drydock gives you a clean, enterprise-grade visual interface over your existing container runtime (Colima on macOS, Docker Engine on Linux, or Docker/WSL2 on Windows) without the memory bloat, licensing restrictions, or proprietary VM lock-in of Docker Desktop.
+Drydock gives you a fast, enterprise-grade visual interface (~45–75 MB RAM) over your existing container runtime (**Colima** on macOS, **Docker Engine** on Linux, or **WSL2 / Named Pipe** on Windows) — with custom container groups, live CPU/RAM telemetry, embedded `xterm.js` terminal, Dockerfile/Compose builds, selective Build Cache prune, and a built-in **MCP server** for AI agents.
 
----
-
-## Why Drydock?
-
-Developers shouldn't have to choose between a **1.5 GB Electron desktop app** and **juggling five terminal tabs** just to inspect logs, check disk usage, or restart a Compose stack.
-
-| Dimension | **Drydock** *(Wails v3 + Vue 3)* | **Docker Desktop** | **Colima (CLI only)** |
-| :--- | :--- | :--- | :--- |
-| **UI Memory Footprint** | **~45–75 MB** (Native OS WebView) | 500 MB – 2 GB+ (Electron) | 0 MB (Terminal only) |
-| **License & Cost** | **100% Open Source (Apache 2.0)** | Paid for larger companies | Open Source (MIT) |
-| **Visual Management** | Clean enterprise UI + System Tray | Heavy UI with extensions/upsells | None (manual CLI commands) |
-| **Live Disk (`system df`) & Prune** | Visual breakdown + 1-click Prune | Yes (heavy) | `docker system df` / `prune` by hand |
-| **Logs & Container Shell** | Searchable logs drawer + shell *(v0.1+)* | Yes | Multiple terminal tabs |
-| **Compose Stacks** | Auto-grouped by project | Yes | Manual CLI per directory |
-| **Runtime Freedom** | Works with Colima, Linux Docker, WSL2 | Locked to its own VM | macOS / Linux VM only |
+> Curious how Drydock compares to **Docker Desktop**, **OrbStack**, and **Colima CLI**? See **[docs/COMPARISON.md](docs/COMPARISON.md)**.
 
 ---
 

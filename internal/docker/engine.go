@@ -46,6 +46,10 @@ func (e *Engine) SwitchEndpoint(endpoint string) {
 		transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "unix", sockPath)
 		}
+	case strings.HasPrefix(endpoint, "npipe://"):
+		transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return dialNpipe(ctx, endpoint)
+		}
 	case strings.HasPrefix(endpoint, "http://"), strings.HasPrefix(endpoint, "https://"):
 		baseURL = strings.TrimRight(endpoint, "/")
 	case strings.HasPrefix(endpoint, "tcp://"):
