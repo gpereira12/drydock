@@ -60,6 +60,7 @@ async function runBuild() {
     contextDir: contextDir.value.trim(),
     tag: tag.value.trim(),
     file: file.value.trim(),
+    service: "",
     noCache: noCache.value,
   });
   if (rec) {

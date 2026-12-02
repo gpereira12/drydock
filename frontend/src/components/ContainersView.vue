@@ -17,6 +17,7 @@ import {
   Pencil,
   Plus,
   Info,
+  Hammer,
 } from "lucide-vue-next";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import CreateContainerModal from "./CreateContainerModal.vue";
@@ -56,6 +57,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: "open-drawer", container: ContainerSummary, tab: DrawerTab): void;
+  (e: "rebuild", container: ContainerSummary): void;
 }>();
 
 const search = ref("");
@@ -158,6 +160,25 @@ function requestBatchAction(
     variant: meta.variant,
     targetKey: `group:${groupName}`,
     execute: () => props.runBatchAction(groupName, ids, action),
+  };
+}
+
+function requestRebuild(container: ContainerSummary) {
+  if (!container.composeWorkingDir || !container.composeService) {
+    emit("rebuild", container);
+    return;
+  }
+  confirmRequest.value = {
+    kind: "single",
+    title: `Rebuild '${container.composeService}'`,
+    description: `Run 'docker compose up --build -d --no-deps ${container.composeService}' in ${container.composeWorkingDir}?`,
+    confirmLabel: "Rebuild Service",
+    variant: "primary",
+    targetKey: "build-start",
+    execute: async () => {
+      emit("rebuild", container);
+      return true;
+    },
   };
 }
 
@@ -605,6 +626,15 @@ const groupedStacks = computed<RenderedGroup[]>(() => {
                   @click="requestSingleAction(c, 'stop')"
                 >
                   <Square class="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  title="Rebuild"
+                  :disabled="pendingAction?.target === c.id"
+                  class="rounded-md p-1.5 text-zinc-400 transition hover:bg-sky-500/15 hover:text-sky-300 disabled:opacity-40"
+                  @click="requestRebuild(c)"
+                >
+                  <Hammer class="h-4 w-4" />
                 </button>
                 <button
                   type="button"

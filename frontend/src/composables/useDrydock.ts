@@ -17,6 +17,7 @@ import type {
   PruneResult,
   RuntimeStatus,
   TerminalSession,
+  UpdateInfo,
   VolumeSummary,
 } from "../../bindings/drydock/internal/domain/models.js";
 
@@ -54,6 +55,7 @@ export function useDrydock() {
   const pendingAction = ref<PendingAction | null>(null);
   const errorMessage = ref<string | null>(null);
   const pruneFeedback = ref<PruneResult | null>(null);
+  const updateInfo = ref<UpdateInfo | null>(null);
 
   let timer: ReturnType<typeof setInterval> | null = null;
   const unsubs: (() => void)[] = [];
@@ -72,12 +74,12 @@ export function useDrydock() {
         { name: "default", host: "unix:///var/run/docker.sock", active: false },
       ];
       containers.value = [
-        { id: "c1", shortId: "8f3a1c2d9e4b", name: "acme-api-gateway-1", image: "nginx:1.27-alpine", state: "running", status: "Up 4 hours (healthy)", composeProject: "acme-platform", composeService: "gateway", ports: ["8080:80/tcp"], createdAt: 1700000000 },
-        { id: "c2", shortId: "4b9e2a1f7c8d", name: "acme-backend-api-1", image: "acme/backend-api:latest", state: "running", status: "Up 4 hours (healthy)", composeProject: "acme-platform", composeService: "api", ports: ["3000:3000/tcp"], createdAt: 1700000000 },
-        { id: "c3", shortId: "7d1c5e9a3b2f", name: "acme-worker-queue-1", image: "acme/worker:latest", state: "running", status: "Up 2 hours", composeProject: "acme-platform", composeService: "worker", ports: [], createdAt: 1700000000 },
-        { id: "c4", shortId: "2a6f8c4e1d9b", name: "postgres-16-local", image: "postgres:16-alpine", state: "running", status: "Up 3 days (healthy)", composeProject: "local-infra", composeService: "postgres", ports: ["5432:5432/tcp"], createdAt: 1700000000 },
-        { id: "c5", shortId: "9c4e7b2a5f1d", name: "redis-7-cache", image: "redis:7-alpine", state: "running", status: "Up 3 days", composeProject: "local-infra", composeService: "redis", ports: ["6379:6379/tcp"], createdAt: 1700000000 },
-        { id: "c6", shortId: "5e2b9d4c8a1f", name: "mailpit-dev", image: "axllent/mailpit:latest", state: "exited", status: "Exited (0) 2 hours ago", composeProject: "local-infra", composeService: "mailpit", ports: ["8025:8025/tcp"], createdAt: 1700000000 },
+        { id: "c1", shortId: "8f3a1c2d9e4b", name: "acme-api-gateway-1", image: "nginx:1.27-alpine", state: "running", status: "Up 4 hours (healthy)", composeProject: "acme-platform", composeService: "gateway", composeWorkingDir: "", composeConfigFile: "", ports: ["8080:80/tcp"], createdAt: 1700000000 },
+        { id: "c2", shortId: "4b9e2a1f7c8d", name: "acme-backend-api-1", image: "acme/backend-api:latest", state: "running", status: "Up 4 hours (healthy)", composeProject: "acme-platform", composeService: "api", composeWorkingDir: "", composeConfigFile: "", ports: ["3000:3000/tcp"], createdAt: 1700000000 },
+        { id: "c3", shortId: "7d1c5e9a3b2f", name: "acme-worker-queue-1", image: "acme/worker:latest", state: "running", status: "Up 2 hours", composeProject: "acme-platform", composeService: "worker", composeWorkingDir: "", composeConfigFile: "", ports: [], createdAt: 1700000000 },
+        { id: "c4", shortId: "2a6f8c4e1d9b", name: "postgres-16-local", image: "postgres:16-alpine", state: "running", status: "Up 3 days (healthy)", composeProject: "local-infra", composeService: "postgres", composeWorkingDir: "", composeConfigFile: "", ports: ["5432:5432/tcp"], createdAt: 1700000000 },
+        { id: "c5", shortId: "9c4e7b2a5f1d", name: "redis-7-cache", image: "redis:7-alpine", state: "running", status: "Up 3 days", composeProject: "local-infra", composeService: "redis", composeWorkingDir: "", composeConfigFile: "", ports: ["6379:6379/tcp"], createdAt: 1700000000 },
+        { id: "c6", shortId: "5e2b9d4c8a1f", name: "mailpit-dev", image: "axllent/mailpit:latest", state: "exited", status: "Exited (0) 2 hours ago", composeProject: "local-infra", composeService: "mailpit", composeWorkingDir: "", composeConfigFile: "", ports: ["8025:8025/tcp"], createdAt: 1700000000 },
       ];
       containerStats.value = {
         c1: { cpuPercent: 0.4, memoryUsage: 24 * 1024 * 1024, memoryLimit: 4 * 1024 * 1024 * 1024 },
@@ -358,6 +360,12 @@ export function useDrydock() {
     return DrydockService.GetMCPConfigJSON();
   }
 
+  async function openReleasePage(): Promise<void> {
+    const url = updateInfo.value?.releaseUrl;
+    if (!url) return;
+    await DrydockService.OpenURL(url);
+  }
+
   async function toggleColima(start: boolean) {
     pendingAction.value = {
       target: "colima",
@@ -380,6 +388,13 @@ export function useDrydock() {
 
   onMounted(() => {
     void initLoad();
+    if (!(typeof window !== "undefined" && window.location.search.includes("demo=1"))) {
+      void DrydockService.CheckForUpdates()
+        .then((info) => {
+          updateInfo.value = info;
+        })
+        .catch(() => {});
+    }
     unsubs.push(
       Events.On("build:log", (event: { data: BuildLogEvent }) => {
         const payload = event.data;
@@ -430,6 +445,7 @@ export function useDrydock() {
     pendingAction,
     errorMessage,
     pruneFeedback,
+    updateInfo,
     refreshAll,
     createContainer,
     runContainerAction,
@@ -448,6 +464,7 @@ export function useDrydock() {
     removeImage,
     removeVolume,
     getMCPConfig,
+    openReleasePage,
     toggleColima,
   };
 }

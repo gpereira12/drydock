@@ -36,11 +36,12 @@ func TestBuildArgsValidationAndFormatting(t *testing.T) {
 		Mode:       "compose",
 		ContextDir: dir,
 		File:       "compose.yaml",
+		Service:    "api",
 	})
 	if err != nil {
 		t.Fatalf("BuildArgs(compose) error = %v", err)
 	}
-	wantCompose := []string{"compose", "-f", "compose.yaml", "up", "--build", "-d"}
+	wantCompose := []string{"compose", "-f", "compose.yaml", "up", "--build", "-d", "--no-deps", "api"}
 	if !reflect.DeepEqual(gotCompose, wantCompose) {
 		t.Fatalf("BuildArgs(compose) = %v, want %v", gotCompose, wantCompose)
 	}

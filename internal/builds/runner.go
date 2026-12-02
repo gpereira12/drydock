@@ -69,6 +69,9 @@ func BuildArgs(req domain.BuildRequest) ([]string, error) {
 			args = append(args, "-f", file)
 		}
 		args = append(args, "up", "--build", "-d")
+		if svc := strings.TrimSpace(req.Service); svc != "" {
+			args = append(args, "--no-deps", svc)
+		}
 		return args, nil
 
 	default:

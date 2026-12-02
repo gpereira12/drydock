@@ -119,17 +119,23 @@ func (e *Engine) ListContainers(ctx context.Context) ([]domain.ContainerSummary,
 			shortID = shortID[:12]
 		}
 		ports := formatPorts(c.Ports)
+		configFile := c.Labels["com.docker.compose.project.config_files"]
+		if idx := strings.Index(configFile, ","); idx > 0 {
+			configFile = strings.TrimSpace(configFile[:idx])
+		}
 		out = append(out, domain.ContainerSummary{
-			ID:             c.ID,
-			ShortID:        shortID,
-			Name:           name,
-			Image:          c.Image,
-			State:          c.State,
-			Status:         c.Status,
-			ComposeProject: c.Labels["com.docker.compose.project"],
-			ComposeService: c.Labels["com.docker.compose.service"],
-			Ports:          ports,
-			CreatedAt:      c.Created,
+			ID:                c.ID,
+			ShortID:           shortID,
+			Name:              name,
+			Image:             c.Image,
+			State:             c.State,
+			Status:            c.Status,
+			ComposeProject:    c.Labels["com.docker.compose.project"],
+			ComposeService:    c.Labels["com.docker.compose.service"],
+			ComposeWorkingDir: c.Labels["com.docker.compose.project.working_dir"],
+			ComposeConfigFile: configFile,
+			Ports:             ports,
+			CreatedAt:         c.Created,
 		})
 	}
 	return out, nil

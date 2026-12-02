@@ -8,9 +8,11 @@ type ContainerSummary struct {
 	Image          string   `json:"image"`
 	State          string   `json:"state"`
 	Status         string   `json:"status"`
-	ComposeProject string   `json:"composeProject"`
-	ComposeService string   `json:"composeService"`
-	Ports          []string `json:"ports"`
+	ComposeProject    string   `json:"composeProject"`
+	ComposeService    string   `json:"composeService"`
+	ComposeWorkingDir string   `json:"composeWorkingDir"`
+	ComposeConfigFile string   `json:"composeConfigFile"`
+	Ports             []string `json:"ports"`
 	CreatedAt      int64    `json:"createdAt"`
 }
 
@@ -36,6 +38,7 @@ type BuildRequest struct {
 	ContextDir string `json:"contextDir"`
 	File       string `json:"file"`
 	Tag        string `json:"tag"`
+	Service    string `json:"service"`
 	NoCache    bool   `json:"noCache"`
 }
 
@@ -153,6 +156,15 @@ type DockerContextInfo struct {
 type TerminalSession struct {
 	URL   string `json:"url"`
 	Token string `json:"token"`
+}
+
+// UpdateInfo describes whether a newer GitHub Release is available.
+type UpdateInfo struct {
+	CurrentVersion string `json:"currentVersion"`
+	LatestVersion  string `json:"latestVersion"`
+	Available      bool   `json:"available"`
+	ReleaseURL     string `json:"releaseUrl"`
+	Notes          string `json:"notes,omitempty"`
 }
 
 // RuntimeStatus describes the active container runtime and Docker socket.

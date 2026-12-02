@@ -13,8 +13,10 @@ import (
 	"embed"
 	"log"
 	"os"
+	goruntime "runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 //go:embed all:frontend/dist
@@ -83,7 +85,7 @@ func main() {
 			Handler: application.AssetFileServerFS(assets),
 		},
 		Mac: application.MacOptions{
-			ApplicationShouldTerminateAfterLastWindowClosed: true,
+			ApplicationShouldTerminateAfterLastWindowClosed: false,
 		},
 	})
 
@@ -101,6 +103,12 @@ func main() {
 		URL:              "/",
 	})
 
+	// Keep Drydock running in the System Tray when the window close button is clicked.
+	mainWindow.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		mainWindow.Hide()
+		e.Cancel()
+	})
+
 	drydockService.SetDirectoryPicker(func() (string, error) {
 		return app.Dialog.OpenFile().
 			SetTitle("Select Project Directory").
@@ -109,10 +117,21 @@ func main() {
 			AttachToWindow(mainWindow).
 			PromptForSingleSelection()
 	})
+	drydockService.SetURLOpener(func(url string) error {
+		return app.Browser.OpenURL(url)
+	})
 
 	tray := app.SystemTray.New()
-	tray.SetTemplateIcon(trayIcon)
+	if goruntime.GOOS == "darwin" {
+		tray.SetTemplateIcon(trayIcon)
+	} else {
+		tray.SetIcon(appIcon)
+	}
 	tray.SetTooltip("Drydock")
+	tray.OnClick(func() {
+		mainWindow.Show()
+		mainWindow.Focus()
+	})
 	trayMenu := app.Menu.New()
 	trayMenu.Add("Show Drydock").OnClick(func(ctx *application.Context) {
 		mainWindow.Show()

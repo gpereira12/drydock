@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { Box, HardDrive, Hammer, Play, Square, RefreshCw, Cpu, Check } from "lucide-vue-next";
+import { Box, HardDrive, Hammer, Play, Square, RefreshCw, Cpu, Check, ArrowUpCircle } from "lucide-vue-next";
 import DrydockLogo from "./DrydockLogo.vue";
 import type { ActiveTab } from "../composables/useDrydock";
 import type {
   DockerContextInfo,
   RuntimeStatus,
+  UpdateInfo,
 } from "../../bindings/drydock/internal/domain/models.js";
 
 const props = defineProps<{
   activeTab: ActiveTab;
   runtime: RuntimeStatus | null;
   contexts: DockerContextInfo[];
+  updateInfo: UpdateInfo | null;
   containerCount: number;
   runningCount: number;
   colimaBusy: boolean;
@@ -34,6 +36,7 @@ const emit = defineEmits<{
   (e: "toggle-colima", start: boolean): void;
   (e: "switch-context", host: string): void;
   (e: "open-palette"): void;
+  (e: "open-update"): void;
   (e: "refresh"): void;
 }>();
 
@@ -55,7 +58,9 @@ const navItems: { id: ActiveTab; label: string; icon: typeof Box }[] = [
           <DrydockLogo :size="28" class="shrink-0" />
           <div>
             <div class="text-sm font-semibold tracking-tight text-zinc-100">Drydock</div>
-            <div class="text-[11px] text-zinc-500">v0.1.0 • Apache 2.0</div>
+            <div class="text-[11px] text-zinc-500">
+              v{{ updateInfo?.currentVersion || "0.5.1" }} • Apache 2.0
+            </div>
           </div>
         </div>
         <button
@@ -96,8 +101,21 @@ const navItems: { id: ActiveTab; label: string; icon: typeof Box }[] = [
       </nav>
     </div>
 
-    <!-- Footer: Quick Palette + MCP Config + Runtime Status -->
+    <!-- Footer: Update Badge + Quick Palette + MCP Config + Runtime Status -->
     <div class="space-y-2.5">
+      <button
+        v-if="updateInfo?.available"
+        type="button"
+        class="flex w-full items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-300 transition hover:bg-emerald-500/20"
+        @click="emit('open-update')"
+      >
+        <span class="flex items-center gap-2">
+          <ArrowUpCircle class="h-3.5 w-3.5" />
+          Update v{{ updateInfo.latestVersion }}
+        </span>
+        <span class="text-[10px] text-emerald-400">Download</span>
+      </button>
+
       <button
         type="button"
         class="flex w-full items-center justify-between rounded-lg border border-border-subtle bg-surface-panel px-3 py-1.5 text-xs text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"

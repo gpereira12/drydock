@@ -145,6 +145,7 @@ Add it to **Cursor**, **Antigravity**, or **Claude Desktop**:
 - [x] Built-in MCP Server (`drydock mcp`) with 9 tools, `--read-only` mode, and 1-click Copy MCP Config
 
 ### Next (`v1.0+`)
+- [ ] Guided 1-click Runtime Onboarding Wizard (auto-setup Colima on macOS, WSL2 Docker on Windows, or native Linux daemon)
 - [ ] Remote Docker hosts over SSH (`ssh://`)
 - [ ] Podman socket support
 - [ ] Network topology & port-conflict detector

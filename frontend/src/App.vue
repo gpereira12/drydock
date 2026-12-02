@@ -24,6 +24,7 @@ const {
   pendingAction,
   errorMessage,
   pruneFeedback,
+  updateInfo,
   refreshAll,
   createContainer,
   runContainerAction,
@@ -41,6 +42,7 @@ const {
   removeImage,
   removeVolume,
   getMCPConfig,
+  openReleasePage,
   toggleColima,
 } = useDrydock();
 
@@ -51,6 +53,20 @@ const paletteOpen = ref(false);
 function openDrawer(container: ContainerSummary, tab: DrawerTab) {
   drawerContainer.value = container;
   drawerTab.value = tab;
+}
+
+async function handleRebuildContainer(container: ContainerSummary) {
+  activeTab.value = "builds";
+  if (container.composeWorkingDir && container.composeService) {
+    await startBuild({
+      mode: "compose",
+      contextDir: container.composeWorkingDir,
+      file: container.composeConfigFile || "",
+      tag: container.composeService,
+      service: container.composeService,
+      noCache: false,
+    });
+  }
 }
 
 async function handleCopyMcp() {
@@ -79,6 +95,7 @@ const runningCount = computed(
       v-model:activeTab="activeTab"
       :runtime="runtime"
       :contexts="contexts"
+      :update-info="updateInfo"
       :container-count="containers.length"
       :running-count="runningCount"
       :colima-busy="pendingAction?.target === 'colima'"
@@ -86,6 +103,7 @@ const runningCount = computed(
       @toggle-colima="toggleColima"
       @switch-context="switchContext"
       @open-palette="paletteOpen = true"
+      @open-update="openReleasePage"
       @refresh="refreshAll"
     />
 
@@ -111,6 +129,7 @@ const runningCount = computed(
         :delete-group="deleteGroup"
         :create-container="createContainer"
         @open-drawer="openDrawer"
+        @rebuild="handleRebuildContainer"
       />
 
       <StorageView

@@ -7,6 +7,7 @@ import (
 	"drydock/internal/domain"
 	"drydock/internal/groups"
 	"drydock/internal/terminal"
+	"drydock/internal/updater"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,6 +25,7 @@ type DrydockService struct {
 	builds      *builds.Runner
 	termBridge  *terminal.Bridge
 	pickDir     func() (string, error)
+	openURL     func(string) error
 }
 
 // NewDrydockService wires the container engine, runtime manager, group store, build runner, and terminal bridge.
@@ -47,6 +49,22 @@ func NewDrydockService(
 // SetDirectoryPicker injects the OS-native directory chooser callback from Wails.
 func (s *DrydockService) SetDirectoryPicker(fn func() (string, error)) {
 	s.pickDir = fn
+}
+
+// SetURLOpener injects the OS-native browser opener callback from Wails.
+func (s *DrydockService) SetURLOpener(fn func(string) error) {
+	s.openURL = fn
+}
+
+func (s *DrydockService) CheckForUpdates() domain.UpdateInfo {
+	return updater.Check(context.Background(), updater.DefaultAPIURL, updater.Version)
+}
+
+func (s *DrydockService) OpenURL(target string) error {
+	if s.openURL == nil {
+		return errors.New("browser opener unavailable")
+	}
+	return s.openURL(target)
 }
 
 func (s *DrydockService) GetRuntimeStatus() domain.RuntimeStatus {
