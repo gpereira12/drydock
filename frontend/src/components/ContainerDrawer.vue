@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onUnmounted, ref, watch } from "vue";
 import { Terminal as XTerm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
@@ -9,6 +9,8 @@ import {
   Terminal,
   FileText,
   Info,
+  Search,
+  Radio,
 } from "lucide-vue-next";
 import ContainerInspectTab from "./ContainerInspectTab.vue";
 import type {
@@ -34,8 +36,33 @@ const emit = defineEmits<{
 const activeTab = ref<DrawerTab>("logs");
 const logsContent = ref("");
 const logsLoading = ref(false);
+const logSearch = ref("");
+const followLogs = ref(false);
+const logsPreRef = ref<HTMLElement | null>(null);
 const inspectData = ref<ContainerInspect | null>(null);
 const inspectLoading = ref(false);
+
+let logTimer: ReturnType<typeof setInterval> | null = null;
+
+const filteredLogs = computed(() => {
+  const q = logSearch.value.trim().toLowerCase();
+  if (!q) return logsContent.value;
+  return logsContent.value
+    .split("\n")
+    .filter((line) => line.toLowerCase().includes(q))
+    .join("\n");
+});
+
+function stopLogFollow() {
+  if (logTimer) {
+    clearInterval(logTimer);
+    logTimer = null;
+  }
+}
+
+function handleResize() {
+  fitAddon?.fit();
+}
 
 const termContainer = ref<HTMLElement | null>(null);
 let term: XTerm | null = null;
@@ -43,6 +70,7 @@ let fitAddon: FitAddon | null = null;
 let ws: WebSocket | null = null;
 
 function disposeTerminal() {
+  window.removeEventListener("resize", handleResize);
   if (ws) {
     ws.close();
     ws = null;
@@ -54,17 +82,33 @@ function disposeTerminal() {
   }
 }
 
-async function loadLogs() {
+async function loadLogs(silent = false) {
   if (!props.container) return;
-  logsLoading.value = true;
+  if (!silent) logsLoading.value = true;
   try {
     logsContent.value = await props.fetchLogs(props.container.id, 300);
+    if (followLogs.value) {
+      await nextTick();
+      if (logsPreRef.value) {
+        logsPreRef.value.scrollTop = logsPreRef.value.scrollHeight;
+      }
+    }
   } catch (err) {
     logsContent.value = `Failed to load logs: ${String(err)}`;
   } finally {
-    logsLoading.value = false;
+    if (!silent) logsLoading.value = false;
   }
 }
+
+watch(followLogs, (on) => {
+  stopLogFollow();
+  if (on && activeTab.value === "logs" && props.container) {
+    void loadLogs(true);
+    logTimer = setInterval(() => {
+      void loadLogs(true);
+    }, 2000);
+  }
+});
 
 async function loadInspect() {
   if (!props.container) return;
@@ -107,6 +151,7 @@ async function connectTerminal() {
   term.loadAddon(fitAddon);
   term.open(termContainer.value);
   fitAddon.fit();
+  window.addEventListener("resize", handleResize);
   term.focus();
 
   try {
@@ -159,6 +204,7 @@ watch(activeTab, (tab) => {
 });
 
 onUnmounted(() => {
+  stopLogFollow();
   disposeTerminal();
 });
 </script>
@@ -221,20 +267,40 @@ onUnmounted(() => {
 
       <!-- LOGS TAB -->
       <div v-if="activeTab === 'logs'" class="flex min-h-0 flex-1 flex-col">
-        <div class="flex items-center justify-between border-b border-border-subtle bg-surface-elevated/50 px-5 py-2">
-          <span class="font-mono text-[11px] text-zinc-500">Last 300 lines</span>
-          <button
-            type="button"
-            class="flex items-center gap-1.5 rounded-md border border-border-subtle px-2.5 py-1 text-xs text-zinc-300 hover:bg-zinc-800"
-            @click="loadLogs"
-          >
-            <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': logsLoading }" />
-            Refresh
-          </button>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface-elevated/50 px-5 py-2">
+          <div class="relative flex-1 min-w-[160px]">
+            <Search class="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+            <input
+              v-model="logSearch"
+              type="text"
+              placeholder="Filter logs (e.g. error, warn, 500)..."
+              class="w-full rounded-md border border-border-subtle bg-surface py-1 pr-2.5 pl-8 text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-sky-500/50 focus:outline-none"
+            />
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              class="flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition"
+              :class="followLogs ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300' : 'border-border-subtle text-zinc-300 hover:bg-zinc-800'"
+              @click="followLogs = !followLogs"
+            >
+              <Radio class="h-3.5 w-3.5" :class="{ 'animate-pulse': followLogs }" />
+              {{ followLogs ? "Live" : "Follow" }}
+            </button>
+            <button
+              type="button"
+              class="flex items-center gap-1.5 rounded-md border border-border-subtle px-2.5 py-1 text-xs text-zinc-300 hover:bg-zinc-800"
+              @click="loadLogs(false)"
+            >
+              <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': logsLoading }" />
+              Refresh
+            </button>
+          </div>
         </div>
         <pre
+          ref="logsPreRef"
           class="flex-1 overflow-auto p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-zinc-300"
-        >{{ logsLoading ? "Loading logs..." : logsContent || "No logs output." }}</pre>
+        >{{ logsLoading ? "Loading logs..." : filteredLogs || "No logs output." }}</pre>
       </div>
 
       <!-- TERMINAL TAB -->

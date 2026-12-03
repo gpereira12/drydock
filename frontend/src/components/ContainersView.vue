@@ -650,6 +650,19 @@ const groupedStacks = computed<RenderedGroup[]>(() => {
                     {{ c.shortId }}
                   </span>
                   <span
+                    v-if="c.health"
+                    class="rounded px-1.5 py-0.5 font-mono text-[10px] font-medium"
+                    :class="
+                      c.health === 'healthy'
+                        ? 'bg-emerald-500/15 text-emerald-300'
+                        : c.health === 'unhealthy'
+                          ? 'bg-red-500/15 text-red-300'
+                          : 'bg-amber-500/15 text-amber-300'
+                    "
+                  >
+                    {{ c.health }}
+                  </span>
+                  <span
                     v-if="c.state === 'running' && containerStats[c.id]"
                     class="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-1.5 py-0.5 font-mono text-[10px] text-zinc-300"
                   >

@@ -7,6 +7,7 @@
     <img src="https://img.shields.io/badge/Wails-v3-0284C7.svg?style=flat-square" alt="Wails v3" />
     <img src="https://img.shields.io/badge/Vue-3-42b883.svg?style=flat-square" alt="Vue 3" />
     <img src="https://img.shields.io/badge/Tailwind_CSS-v4-38BDF8.svg?style=flat-square" alt="Tailwind CSS v4" />
+    <a href="https://buymeacoffee.com/gpereira12"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?style=flat-square&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me a Coffee" /></a>
   </p>
   <p>
     <a href="docs/COMPARISON.md">Why Drydock? (Comparison)</a> •
@@ -159,6 +160,17 @@ Add it to **Cursor**, **Antigravity**, or **Claude Desktop**:
 
 - Remove `--read-only` to allow AI agents to start/stop/restart containers and custom groups (`drydock_container_action`, `drydock_group_action`).
 - Available read tools: `drydock_runtime_status`, `drydock_list_containers`, `drydock_list_groups`, `drydock_get_logs`, `drydock_disk_usage`.
+
+---
+
+## Support Drydock
+
+Drydock is **100% free and open-source** (Apache 2.0) with no telemetry or paid tiers.
+If Drydock saves you RAM and time every day, consider buying me a coffee — donations directly help fund an **Apple Developer membership (\$99/yr)** so future macOS releases can be officially notarized without Gatekeeper warnings:
+
+<a href="https://buymeacoffee.com/gpereira12">
+  <img src="https://img.shields.io/badge/Buy_Me_a_Coffee-Support_Drydock-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me a Coffee" />
+</a>
 
 ---
 
