@@ -1,12 +1,12 @@
-# Drydock — Technical Architecture & Design Decisions
+# Drydock — Architecture & Engineering Choices
 
-This document explains **how Drydock is built**, **why each architectural decision was made**, and the **trade-offs** behind every layer of the system.
+This document explains **how Drydock is built** and **why each architectural and technical choice was made** across the backend, frontend, transport, terminal, and AI integration layers.
 
 ---
 
 ## 1. High-Level Architecture (Clean Architecture — Policy vs. Detail)
 
-Drydock strictly separates **Core Domain Contracts (Policy)** from **Infrastructure & UI Delivery (Detail)**. The same Go core powers both the **Desktop GUI (Wails v3)** and the **AI Agent MCP Server (`drydock mcp`)** without duplicating business logic.
+Drydock separates **Core Domain Contracts (Policy)** from **Infrastructure & UI Delivery (Detail)**. The exact same Go core powers both the **Desktop GUI (Wails v3)** and the **AI Agent MCP Server (`drydock mcp`)** with zero duplicated business logic.
 
 ```mermaid
 flowchart TB
@@ -16,9 +16,10 @@ flowchart TB
     classDef adapter fill:#451a03,stroke:#f59e0b,stroke-width:2px,color:#fffbeb
 
     subgraph Delivery ["Delivery Layer"]
-        VUE["Vue 3 + TypeScript + Tailwind v4\n(Native OS WebView)"]:::ui
+        VUE["Vue 3 + TypeScript + Tailwind v4\n(Native OS WebView • Lazy SVG 2D Map)"]:::ui
         RPC["Wails v3 RPC + Events\n(internal/services)"]:::delivery
-        MCP["MCP stdio Server\n(internal/mcp — drydock mcp)"]:::delivery
+        MCP["MCP stdio Server + Policy Engine\n(internal/mcp — drydock mcp)"]:::delivery
+        WS["Local WebSocket Terminal Bridge\n(internal/terminal — 127.0.0.1 + 256-bit token)"]:::delivery
     end
 
     subgraph Core ["Core Domain (Policy)"]
@@ -26,13 +27,14 @@ flowchart TB
     end
 
     subgraph Adapters ["Infrastructure Adapters (Detail)"]
-        DOCKER["Docker REST Client + Discovery\n(internal/docker)"]:::adapter
-        RUNTIME["Colima CLI Manager\n(internal/runtime)"]:::adapter
+        DOCKER["Docker / Podman REST Client + Discovery\n+ Loopback SSH Tunnel Manager (internal/docker)"]:::adapter
+        RUNTIME["Colima CLI & 1-Click Onboarding\n(internal/runtime)"]:::adapter
         BUILDS["BuildKit / Compose Runner\n(internal/builds)"]:::adapter
-        GROUPS["Local JSON Group Store\n(internal/groups)"]:::adapter
+        GROUPS["Local JSON Stores (groups.json / hosts.json)\n(internal/groups)"]:::adapter
     end
 
     VUE <-->|"Typed Bindings & Events"| RPC
+    VUE <-->|"Ephemeral Token WS"| WS
     RPC --> PORTS
     MCP --> PORTS
     PORTS --> DOCKER
@@ -43,73 +45,49 @@ flowchart TB
 
 ---
 
-## 2. Architectural Decision Records (ADRs & Trade-offs)
+## 2. Why Each Technology & Pattern Was Chosen
 
-### ADR-01: Wails v3 (Go) over Electron and Tauri v2
-- **Decision:** Use **Wails v3 (Go)** with the native OS WebView (`WKWebView` on macOS, `WebView2` on Windows, `WebKitGTK` on Linux).
-- **Gains:**
-  - **~45–75 MB RAM** vs. 500 MB–2 GB in Electron-based tools (Docker Desktop).
-  - **Native ecosystem alignment:** Docker, Colima, Lima, and BuildKit are written in Go — lowering the barrier for DevOps/infrastructure open-source contributors.
-  - **First-class Wails v3 features:** Native System Tray, OS file/folder dialogs, static TypeScript binding generation, and ~2s Go incremental builds.
-- **Trade-offs:**
-  - Relies on the OS WebView (minor CSS/rendering differences across macOS/Windows/Linux compared to shipping a bundled Chromium).
-  - Auto-updates are handled via GitHub Releases rather than a built-in Electron updater.
+### Wails v3 (Go) instead of Electron
+- **How it works:** Renders the Vue 3 UI inside the OS-native WebView (`WKWebView` on macOS, `WebView2` on Windows, `WebKitGTK 6.0` on Linux) backed by a compiled Go binary.
+- **Why:** Keeps memory usage around **~45–75 MB RAM** (vs. 500 MB–2 GB in Electron), aligns natively with the Go container ecosystem (Docker, Colima, Lima, BuildKit), and provides native System Tray, OS file dialogs, and generated TypeScript bindings out of the box.
 
-### ADR-02: Vue 3 + Tailwind CSS v4 for the Frontend
-- **Decision:** Use **Vue 3 (Composition API + TypeScript)** styled with **Tailwind CSS v4 (`@tailwindcss/vite`)**.
-- **Gains:**
-  - **Fine-grained Proxy reactivity** avoids unnecessary Virtual DOM re-render cascades on telemetry-heavy views without manual `useMemo`/`useCallback` boilerplate.
-  - **Tiny production bundle** (~29 kB CSS + ~147 kB JS gzipped to ~55 kB total).
-- **Trade-offs:**
-  - Smaller third-party component ecosystem than React in some niches, mitigated by building focused internal UI components (`ConfirmDialog`, `GroupModal`, `CreateContainerModal`).
+### Vue 3 + Tailwind CSS v4 + Opt-in Lazy SVG 2D Map
+- **How it works:** Composition API with strict TypeScript, theme tokens (`System | Light | Dark`), zero-bloat typed i18n (`EN | PT-BR | ES`), and an opt-in **2D Connectivity Map** (`ContainersMapView.vue`) loaded asynchronously via `defineAsyncComponent`.
+- **Why:**
+  - Vue's fine-grained Proxy reactivity updates live CPU/RAM telemetry without re-rendering unrelated subtrees.
+  - The 2D Connectivity Map uses **pure SVG + GPU-composited CSS dash animations** (`~3.3 kB` gzipped, loaded only when opened) instead of a heavy WebGL/Canvas graph library, keeping idle RAM and CPU near zero.
 
-### ADR-03: Zero-Bloat Go Stdlib HTTP Client over Docker's Official Go SDK
-- **Decision:** Implement `internal/docker/engine.go` directly over Go's standard `net/http` + Unix domain socket dialer instead of importing `github.com/docker/docker/client`.
-- **Gains:**
-  - **Zero transitive dependency bloat** (Docker's Go SDK pulls dozens of packages and frequently causes version/module conflicts across Go releases).
-  - **Fast compilation** and trivial unit testing with `net/http/httptest`.
-  - **Full control** over timeouts, response size limits (`io.LimitReader`), and multiplexed log stream demuxing (stripping Docker's 8-byte frame header).
-- **Trade-offs:**
-  - Each new Docker Engine API endpoint must be explicitly typed and mapped in `internal/docker/engine.go`.
+### Pure Go Stdlib HTTP Client instead of Docker's Go SDK
+- **How it works:** `internal/docker/engine.go` talks directly to the Docker/Podman REST API over `net/http` with custom dialers for Unix sockets, Windows Named Pipes (`go-winio`), and local SSH tunnels.
+- **Why:** Avoids dozens of transitive dependencies and module conflicts from Docker's official SDK, compiles in ~2 seconds, is trivially testable with `net/http/httptest`, and works seamlessly with **Podman** (which exposes a Docker-compatible REST API).
 
-### ADR-04: Automatic Socket Discovery Order
-- **Decision:** Resolve the active Docker Engine endpoint in `internal/docker/discovery.go` using:
+### Multi-Runtime Discovery & Loopback-Only SSH Remote Hosts
+- **How it works:**
   1. `DOCKER_HOST` environment variable
-  2. Active Docker context (`~/.docker/config.json` → `~/.docker/contexts/meta/<sha256>/meta.json`)
-  3. Colima default socket (`~/.colima/default/docker.sock`)
-  4. Standard OS socket (`/var/run/docker.sock` on Unix, `//./pipe/docker_engine` on Windows)
-- **Gains:** Works out-of-the-box with Colima, native Linux Docker, OrbStack, and WSL2 without manual configuration.
+  2. Active Docker context (`~/.docker/config.json`)
+  3. Colima (`~/.colima/default/docker.sock`)
+  4. Standard Docker socket (`/var/run/docker.sock` or `//./pipe/docker_engine` on Windows)
+  5. Podman sockets (macOS Podman Machine, Linux rootless `/run/user/$UID/podman/podman.sock`, and rootful `/run/podman/podman.sock`)
+  6. Saved **SSH Remote Hosts** (`ssh://[user@]host[:port]` in `~/.config/drydock/hosts.json`)
+- **Why:** Zero-config local experience, plus remote host management without ever exposing unencrypted Docker TCP port `2375`. SSH tunnels bind strictly to `127.0.0.1:<ephemeral-port>`, validate URIs against option/command injection, and terminate cleanly on context switch.
 
-### ADR-05: Smart Pull for Container Creation
-- **Decision:** `CreateContainer` calls `POST /containers/create` first; only on `404 Not Found` does it call `POST /images/create` (pull) and retry.
-- **Gains:** Instant creation for locally cached images and offline support, while still offering 1-click pulls for new images.
+### Localhost WebSocket Terminal Bridge (`xterm.js`)
+- **How it works:** `internal/terminal/bridge.go` binds an ephemeral WebSocket server on `127.0.0.1` protected by a 256-bit random session token, bridging `xterm.js` to the container's interactive shell.
+- **Why:** Keeps interactive PTY streams smooth and decoupled from Wails RPC while ensuring no other machine on the network can reach the terminal session.
 
-### ADR-06: Builds via Safe `exec.CommandContext` + Live Event Streaming
-- **Decision:** `internal/builds/runner.go` invokes `docker build` / `docker compose up --build -d` using explicit static argument slices (never `sh -c`), streaming stdout/stderr line-by-line via Wails v3 events (`build:log`, `build:status`).
-- **Gains:**
-  - Preserves 100% of native **BuildKit** caching, `.dockerignore`, multi-stage builds, and Compose overrides.
-  - **Security:** Prevents shell command injection by never interpolating user input into a shell string.
-  - **Responsiveness:** Real-time logs and instant cancellation via `context.CancelFunc`.
+### Built-in `stdio` MCP Server + Per-Group Security Policies
+- **How it works:** The same `drydock` binary runs `drydock mcp [--read-only]` over JSON-RPC 2.0 stdio, exposing 9 tools to AI coding agents (Cursor, Antigravity, Claude Desktop). Every custom group supports an **MCP Policy**: `read-write`, `read-only`, or `deny` (strict precedence: `deny > read-only > read-write`).
+- **Why:** Zero hosting cost, 100% reuse of user groups, and deterministic guardrails so AI agents can restart dev containers while sensitive groups (like production databases) remain invisible or read-only.
 
-### ADR-07: Embedded `stdio` MCP Server (`drydock mcp`)
-- **Decision:** Ship the Model Context Protocol server directly inside the `drydock` binary (`drydock mcp [--read-only]`), implemented with pure Go stdlib JSON-RPC 2.0.
-- **Gains:**
-  - **Zero hosting cost** and zero extra installation for users.
-  - **100% domain reuse** (including custom user groups from `~/.config/drydock/groups.json`).
-  - **Safety:** `--read-only` mode blocks mutating actions so AI agents can inspect logs and disk usage without risk.
+### Local-First Config Portability (`drydock-config.json`) instead of Cloud Accounts
+- **How it works:** Export and import theme, language, and custom groups via native OS file dialogs.
+- **Why:** Developers can sync their setup via dotfiles/Git/iCloud without creating accounts, sharing telemetry, or depending on an external cloud backend.
 
 ---
 
-## 3. Security & UX Invariants
+## 3. Security Invariants
 
-1. **No shell interpolation:** All CLI wrappers (`colima`, `docker build`, `docker compose`) use `exec.CommandContext` with explicit argument arrays.
-2. **Explicit confirmation & loading feedback:** Every container mutation (`start`, `stop`, `restart`, `remove`, batch group actions, and `prune`) requires user confirmation and displays an active loading indicator.
-3. **Zero-cost open-source distribution:** Automated multi-platform builds via GitHub Actions (`.github/workflows/release.yml`), ad-hoc macOS signing, and Homebrew tap template (`docs/homebrew-cask.rb`).
-
----
-
-## 4. Planned Technical Evolutions (v0.3+)
-
-- **Live Container Telemetry (CPU / RAM):** Stream `/containers/{id}/stats` with backend throttling/batching (1s intervals) so each container row shows live memory and CPU usage without WebView jank.
-- **Selective Maintenance & Build Cache Prune:** Add `/build/prune` support, selective checkboxes (Containers / Images / Volumes / Build Cache), and individual Image/Volume deletion views.
-- **Embedded Interactive Terminal (`exec`):** Add a `Terminal` tab next to `Logs` powered by `xterm.js` connected to a local session-authenticated WebSocket bridge to Docker's `/containers/{id}/exec` PTY stream.
+1. **No shell interpolation (`sh -c`):** All CLI invocations (`colima`, `docker build`, `docker compose`, `ssh`, `brew`) use `exec.CommandContext` with explicit static argument slices.
+2. **Strict SSH URI validation:** Rejects leading `-` option injection, shell metacharacters, paths, and invalid ports before spawning `ssh`.
+3. **Secret masking by default:** Container Inspect automatically masks `SECRET`, `PASSWORD`, `TOKEN`, `KEY`, `AUTH`, and `PRIVATE` environment variables until explicitly revealed.
+4. **Explicit confirmation:** Destructive or mutating container/group/prune actions require confirmation and display active loading state.

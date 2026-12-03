@@ -1,12 +1,14 @@
 ---
-name: Feature request
-about: Suggest an idea or improvement for Drydock
-title: "[feat] "
+name: Feature Request
+about: Suggest an improvement or new capability for Drydock
 labels: enhancement
 ---
 
-### Problem / Use case
-Describe the workflow or pain point you are trying to solve.
+## Problem / Motivation
+What workflow or pain point would this solve?
 
-### Proposed solution
-How should this work in Drydock?
+## Proposed Solution
+Describe the behavior or UI you'd like to see.
+
+## Lightweight Check
+Does this fit Drydock's lightweight, zero-bloat philosophy?

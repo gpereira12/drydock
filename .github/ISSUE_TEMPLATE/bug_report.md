@@ -1,18 +1,23 @@
 ---
-name: Bug report
-about: Report a bug in Drydock
-title: "[bug] "
+name: Bug Report
+about: Report a bug or unexpected behavior in Drydock
 labels: bug
 ---
 
-### Description
-A clear description of what went wrong.
+## Describe the bug
+A clear and concise description of what happened.
 
-### Steps to reproduce
+## Environment
+- **OS:** (e.g., macOS 15, Ubuntu 24.04, Windows 11)
+- **Drydock version:** (e.g., v1.2.0)
+- **Container runtime:** (e.g., Colima, Docker Engine, Podman, SSH Remote)
+
+## Steps to reproduce
 1. ...
 2. ...
 
-### Environment
-- **OS:** (e.g. macOS 15 arm64, Ubuntu 24.04, Windows 11)
-- **Drydock version:** (e.g. v0.1.0)
-- **Container runtime:** (e.g. Colima 0.10, Docker Engine 29, WSL2)
+## Expected behavior
+What you expected to happen.
+
+## Screenshots / Logs
+If applicable, add screenshots or error messages.
