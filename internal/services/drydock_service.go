@@ -26,6 +26,8 @@ type DrydockService struct {
 	termBridge  *terminal.Bridge
 	pickDir     func() (string, error)
 	openURL     func(string) error
+	saveFile    func(defaultName string) (string, error)
+	openFile    func() (string, error)
 }
 
 // NewDrydockService wires the container engine, runtime manager, group store, build runner, and terminal bridge.
@@ -54,6 +56,64 @@ func (s *DrydockService) SetDirectoryPicker(fn func() (string, error)) {
 // SetURLOpener injects the OS-native browser opener callback from Wails.
 func (s *DrydockService) SetURLOpener(fn func(string) error) {
 	s.openURL = fn
+}
+
+// SetFileDialogs injects OS-native Save/Open file dialog callbacks from Wails.
+func (s *DrydockService) SetFileDialogs(saveFn func(string) (string, error), openFn func() (string, error)) {
+	s.saveFile = saveFn
+	s.openFile = openFn
+}
+
+func (s *DrydockService) ExportConfig(theme, locale string) (string, error) {
+	if s.saveFile == nil {
+		return "", errors.New("save dialog unavailable")
+	}
+	target, err := s.saveFile("drydock-config.json")
+	if err != nil || target == "" {
+		return "", err
+	}
+	grps, err := s.groups.List()
+	if err != nil {
+		return "", err
+	}
+	bundle := domain.ConfigBundle{
+		Version: updater.Version,
+		Theme:   theme,
+		Locale:  locale,
+		Groups:  grps,
+	}
+	data, err := json.MarshalIndent(bundle, "", "  ")
+	if err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(target, data, 0o644); err != nil {
+		return "", err
+	}
+	return target, nil
+}
+
+func (s *DrydockService) ImportConfig() (domain.ConfigBundle, error) {
+	if s.openFile == nil {
+		return domain.ConfigBundle{}, errors.New("open dialog unavailable")
+	}
+	source, err := s.openFile()
+	if err != nil || source == "" {
+		return domain.ConfigBundle{}, err
+	}
+	data, err := os.ReadFile(source)
+	if err != nil {
+		return domain.ConfigBundle{}, err
+	}
+	var bundle domain.ConfigBundle
+	if err := json.Unmarshal(data, &bundle); err != nil {
+		return domain.ConfigBundle{}, fmt.Errorf("invalid drydock config JSON: %w", err)
+	}
+	for _, g := range bundle.Groups {
+		if _, err := s.groups.Save(g); err != nil {
+			return domain.ConfigBundle{}, err
+		}
+	}
+	return bundle, nil
 }
 
 func (s *DrydockService) CheckForUpdates() domain.UpdateInfo {

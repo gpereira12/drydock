@@ -121,6 +121,24 @@ func main() {
 	drydockService.SetURLOpener(func(url string) error {
 		return app.Browser.OpenURL(url)
 	})
+	drydockService.SetFileDialogs(
+		func(defaultName string) (string, error) {
+			return app.Dialog.SaveFile().
+				SetFilename(defaultName).
+				AddFilter("Drydock Config (*.json)", "*.json").
+				AttachToWindow(mainWindow).
+				PromptForSingleSelection()
+		},
+		func() (string, error) {
+			return app.Dialog.OpenFile().
+				SetTitle("Import Drydock Config").
+				CanChooseFiles(true).
+				CanChooseDirectories(false).
+				AddFilter("Drydock Config (*.json)", "*.json").
+				AttachToWindow(mainWindow).
+				PromptForSingleSelection()
+		},
+	)
 
 	tray := app.SystemTray.New()
 	if goruntime.GOOS == "darwin" {

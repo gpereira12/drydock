@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -159,6 +160,9 @@ func (e *Engine) ListContainers(ctx context.Context) ([]domain.ContainerSummary,
 			PrivatePort uint16 `json:"PrivatePort"`
 			Type        string `json:"Type"`
 		} `json:"Ports"`
+		NetworkSettings struct {
+			Networks map[string]any `json:"Networks"`
+		} `json:"NetworkSettings"`
 	}
 
 	if err := e.doJSON(ctx, http.MethodGet, "/containers/json?all=true", nil, &raw); err != nil {
@@ -176,6 +180,11 @@ func (e *Engine) ListContainers(ctx context.Context) ([]domain.ContainerSummary,
 			shortID = shortID[:12]
 		}
 		ports := formatPorts(c.Ports)
+		networks := make([]string, 0, len(c.NetworkSettings.Networks))
+		for netName := range c.NetworkSettings.Networks {
+			networks = append(networks, netName)
+		}
+		sort.Strings(networks)
 		configFile := c.Labels["com.docker.compose.project.config_files"]
 		if idx := strings.Index(configFile, ","); idx > 0 {
 			configFile = strings.TrimSpace(configFile[:idx])
@@ -192,6 +201,7 @@ func (e *Engine) ListContainers(ctx context.Context) ([]domain.ContainerSummary,
 			ComposeWorkingDir: c.Labels["com.docker.compose.project.working_dir"],
 			ComposeConfigFile: configFile,
 			Ports:             ports,
+			Networks:          networks,
 			CreatedAt:         c.Created,
 		})
 	}

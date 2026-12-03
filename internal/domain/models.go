@@ -13,7 +13,16 @@ type ContainerSummary struct {
 	ComposeWorkingDir string   `json:"composeWorkingDir"`
 	ComposeConfigFile string   `json:"composeConfigFile"`
 	Ports             []string `json:"ports"`
-	CreatedAt      int64    `json:"createdAt"`
+	Networks          []string `json:"networks"`
+	CreatedAt         int64    `json:"createdAt"`
+}
+
+// ConfigBundle represents a portable Drydock settings snapshot (drydock-config.json).
+type ConfigBundle struct {
+	Version string           `json:"version"`
+	Theme   string           `json:"theme"`
+	Locale  string           `json:"locale"`
+	Groups  []ContainerGroup `json:"groups"`
 }
 
 // PortMapping maps a host port to a container port.
