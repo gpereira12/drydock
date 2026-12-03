@@ -25,11 +25,25 @@ Drydock gives you a fast, enterprise-grade visual interface (~45–75 MB RAM) ov
 
 ## Screenshots
 
+### Containers & Grouping
 <p align="center">
-  <img src="docs/screenshots/containers.png" alt="Drydock Containers View" width="100%" />
+  <img src="docs/screenshots/containers-list.png" alt="Drydock Containers View" width="100%" />
 </p>
+
+### 2D Connectivity Map (Opt-in, Lazy-Loaded SVG)
+Visualize how **Localhost ports**, **Containers** (grouped by `Stack`, `Image`, or `Custom`), and **Docker Networks** connect in real time — with GPU-animated traffic lines and zero heavy canvas/WebGL overhead.
 <p align="center">
-  <img src="docs/screenshots/storage.png" alt="Drydock Storage &amp; Maintenance View" width="100%" />
+  <img src="docs/screenshots/containers-map-2d.png" alt="Drydock 2D Connectivity Map" width="100%" />
+</p>
+
+### Container Inspect (Sub-tabs, Instant Search & Secret Masking)
+<p align="center">
+  <img src="docs/screenshots/inspect-drawer.png" alt="Drydock Container Inspect Drawer" width="100%" />
+</p>
+
+### Storage & Selective Maintenance
+<p align="center">
+  <img src="docs/screenshots/storage-prune.png" alt="Drydock Storage &amp; Maintenance View" width="100%" />
 </p>
 
 ---
