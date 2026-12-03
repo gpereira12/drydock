@@ -426,6 +426,7 @@ func (e *Engine) InspectContainer(ctx context.Context, id string) (domain.Contai
 				Gateway   string `json:"Gateway"`
 			} `json:"Networks"`
 		} `json:"NetworkSettings"`
+		RestartCount int `json:"RestartCount"`
 	}
 
 	path := fmt.Sprintf("/containers/%s/json", url.PathEscape(id))
@@ -453,13 +454,14 @@ func (e *Engine) InspectContainer(ctx context.Context, id string) (domain.Contai
 	}
 
 	return domain.ContainerInspect{
-		ID:       raw.ID,
-		Name:     strings.TrimPrefix(raw.Name, "/"),
-		Image:    raw.Config.Image,
-		Created:  raw.Created,
-		Env:      raw.Config.Env,
-		Mounts:   mounts,
-		Networks: networks,
+		ID:           raw.ID,
+		Name:         strings.TrimPrefix(raw.Name, "/"),
+		Image:        raw.Config.Image,
+		Created:      raw.Created,
+		RestartCount: raw.RestartCount,
+		Env:          raw.Config.Env,
+		Mounts:       mounts,
+		Networks:     networks,
 	}, nil
 }
 

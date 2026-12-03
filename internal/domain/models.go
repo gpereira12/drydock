@@ -158,13 +158,14 @@ type NetworkInfo struct {
 
 // ContainerInspect holds detailed configuration for a single container.
 type ContainerInspect struct {
-	ID       string        `json:"id"`
-	Name     string        `json:"name"`
-	Image    string        `json:"image"`
-	Created  string        `json:"created"`
-	Env      []string      `json:"env"`
-	Mounts   []MountInfo   `json:"mounts"`
-	Networks []NetworkInfo `json:"networks"`
+	ID           string        `json:"id"`
+	Name         string        `json:"name"`
+	Image        string        `json:"image"`
+	Created      string        `json:"created"`
+	RestartCount int           `json:"restartCount"`
+	Env          []string      `json:"env"`
+	Mounts       []MountInfo   `json:"mounts"`
+	Networks     []NetworkInfo `json:"networks"`
 }
 
 // DockerContextInfo represents an available Docker Engine endpoint/context.

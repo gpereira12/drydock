@@ -7,7 +7,6 @@ import (
 	"drydock/internal/domain"
 	"encoding/hex"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -94,39 +93,17 @@ func (b *Bridge) handleWS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ps1 := "\x1b[1;32m➜ \x1b[1;36m\\w\x1b[1;35m$(git rev-parse --abbrev-ref HEAD 2>/dev/null | sed 's/.*/ (&)/')\x1b[1;34m ❯ \x1b[0m"
-	cmd := exec.CommandContext(
-		ctx,
-		dockerBin,
-		"exec",
-		"-i",
-		"-e", "TERM=xterm-256color",
-		"-e", "PS1="+ps1,
-		containerID,
-		"sh", "-i",
-	)
-	cmd.Env = append(os.Environ(), "PATH="+os.Getenv("PATH")+":/opt/homebrew/bin:/usr/local/bin")
-	stdin, err := cmd.StdinPipe()
+	sess, err := startInteractiveExec(ctx, dockerBin, containerID, ps1)
 	if err != nil {
-		return
-	}
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return
-	}
-	stderr, err := cmd.StderrPipe()
-	if err != nil {
-		return
-	}
-
-	if err := cmd.Start(); err != nil {
 		_ = conn.Write(ctx, websocket.MessageText, []byte(fmt.Sprintf("\r\n[error] failed to exec: %v\r\n", err)))
 		return
 	}
+	defer sess.rw.Close()
 
-	pump := func(src io.Reader) {
+	go func() {
 		buf := make([]byte, 4096)
 		for {
-			n, err := src.Read(buf)
+			n, err := sess.rw.Read(buf)
 			if n > 0 {
 				if wErr := conn.Write(ctx, websocket.MessageText, buf[:n]); wErr != nil {
 					cancel()
@@ -137,13 +114,10 @@ func (b *Bridge) handleWS(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-	}
-
-	go pump(stdout)
-	go pump(stderr)
+	}()
 
 	go func() {
-		_ = cmd.Wait()
+		_ = sess.wait()
 		cancel()
 	}()
 
@@ -152,11 +126,17 @@ func (b *Bridge) handleWS(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			break
 		}
-		if _, err := stdin.Write(data); err != nil {
+		if len(data) > 8 && data[0] == 0 && string(data[1:8]) == "resize:" {
+			var cols, rows uint16
+			if _, scanErr := fmt.Sscanf(string(data[8:]), "%d,%d", &cols, &rows); scanErr == nil && cols > 0 && rows > 0 {
+				sess.resize(cols, rows)
+			}
+			continue
+		}
+		if _, err := sess.rw.Write(data); err != nil {
 			break
 		}
 	}
-	_ = stdin.Close()
 }
 
 func findDockerBinary() (string, error) {

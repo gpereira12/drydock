@@ -5,6 +5,7 @@ go 1.26.0
 require (
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/coder/websocket v1.8.14
+	github.com/creack/pty v1.1.24
 	github.com/wailsapp/wails/v3 v3.1.0
 )
 
