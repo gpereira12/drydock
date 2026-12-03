@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import { Box, HardDrive, Hammer, Play, Square, RefreshCw, Cpu, Check, ArrowUpCircle } from "lucide-vue-next";
 import DrydockLogo from "./DrydockLogo.vue";
+import { useI18n, type Locale } from "../composables/useI18n";
 import type { ActiveTab } from "../composables/useDrydock";
 import type {
   DockerContextInfo,
@@ -20,7 +21,14 @@ const props = defineProps<{
   getMcpConfig: () => Promise<string>;
 }>();
 
+const { locale, setLocale, t } = useI18n();
 const copiedMcp = ref(false);
+
+const locales: { id: Locale; label: string }[] = [
+  { id: "en", label: "EN" },
+  { id: "pt-BR", label: "PT" },
+  { id: "es", label: "ES" },
+];
 
 async function copyMcpConfig() {
   const json = await props.getMcpConfig();
@@ -40,10 +48,10 @@ const emit = defineEmits<{
   (e: "refresh"): void;
 }>();
 
-const navItems: { id: ActiveTab; label: string; icon: typeof Box }[] = [
-  { id: "containers", label: "Containers", icon: Box },
-  { id: "storage", label: "Storage & Prune", icon: HardDrive },
-  { id: "builds", label: "Builds", icon: Hammer },
+const navItems: { id: ActiveTab; labelKey: "containers" | "storage" | "builds"; icon: typeof Box }[] = [
+  { id: "containers", labelKey: "containers", icon: Box },
+  { id: "storage", labelKey: "storage", icon: HardDrive },
+  { id: "builds", labelKey: "builds", icon: Hammer },
 ];
 </script>
 
@@ -59,7 +67,7 @@ const navItems: { id: ActiveTab; label: string; icon: typeof Box }[] = [
           <div>
             <div class="text-sm font-semibold tracking-tight text-zinc-100">Drydock</div>
             <div class="text-[11px] text-zinc-500">
-              v{{ updateInfo?.currentVersion || "0.5.1" }} • Apache 2.0
+              v{{ updateInfo?.currentVersion || "1.0.0" }} • Apache 2.0
             </div>
           </div>
         </div>
@@ -89,7 +97,7 @@ const navItems: { id: ActiveTab; label: string; icon: typeof Box }[] = [
         >
           <span class="flex items-center gap-2.5">
             <component :is="item.icon" class="h-4 w-4" />
-            {{ item.label }}
+            {{ t("nav", item.labelKey) }}
           </span>
           <span
             v-if="item.id === 'containers'"
@@ -111,17 +119,35 @@ const navItems: { id: ActiveTab; label: string; icon: typeof Box }[] = [
       >
         <span class="flex items-center gap-2">
           <ArrowUpCircle class="h-3.5 w-3.5" />
-          Update v{{ updateInfo.latestVersion }}
+          {{ t("nav", "updateAvailable", { version: updateInfo.latestVersion }) }}
         </span>
-        <span class="text-[10px] text-emerald-400">Download</span>
+        <span class="text-[10px] text-emerald-400">{{ t("nav", "download") }}</span>
       </button>
+
+      <!-- Language Selector (EN | PT | ES) -->
+      <div class="flex rounded-lg border border-border-subtle bg-surface-panel p-0.5 text-[11px]">
+        <button
+          v-for="loc in locales"
+          :key="loc.id"
+          type="button"
+          class="flex-1 rounded-md py-1 font-medium transition"
+          :class="
+            locale === loc.id
+              ? 'bg-sky-500/20 text-sky-300'
+              : 'text-zinc-400 hover:text-zinc-200'
+          "
+          @click="setLocale(loc.id)"
+        >
+          {{ loc.label }}
+        </button>
+      </div>
 
       <button
         type="button"
         class="flex w-full items-center justify-between rounded-lg border border-border-subtle bg-surface-panel px-3 py-1.5 text-xs text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
         @click="emit('open-palette')"
       >
-        <span>Command Palette</span>
+        <span>{{ t("nav", "commandPalette") }}</span>
         <kbd class="rounded border border-border-subtle bg-surface px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">
           ⌘K
         </kbd>
@@ -135,7 +161,7 @@ const navItems: { id: ActiveTab; label: string; icon: typeof Box }[] = [
         <span class="flex items-center gap-2">
           <Check v-if="copiedMcp" class="h-3.5 w-3.5 text-emerald-400" />
           <Cpu v-else class="h-3.5 w-3.5 text-sky-400" />
-          {{ copiedMcp ? "MCP Config Copied!" : "Copy MCP Config" }}
+          {{ copiedMcp ? t("nav", "mcpCopied") : t("nav", "copyMcp") }}
         </span>
         <span class="font-mono text-[10px] text-zinc-500">AI</span>
       </button>

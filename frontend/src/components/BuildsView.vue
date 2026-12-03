@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { useI18n } from "../composables/useI18n";
 import {
   FolderOpen,
   Hammer,
@@ -24,6 +25,7 @@ const props = defineProps<{
   cancelBuild: (id: string) => Promise<void>;
 }>();
 
+const { t } = useI18n();
 const mode = ref<"dockerfile" | "compose">("dockerfile");
 const contextDir = ref("");
 const tag = ref("");
@@ -79,9 +81,9 @@ function formatDuration(ms: number): string {
   <div class="flex h-full flex-col">
     <header class="flex items-center justify-between border-b border-border-subtle px-6 py-4">
       <div>
-        <h1 class="text-base font-semibold text-zinc-100">Builds</h1>
+        <h1 class="text-base font-semibold text-zinc-100">{{ t("builds", "title") }}</h1>
         <p class="text-xs text-zinc-500">
-          Run Dockerfile or Docker Compose builds with live BuildKit output
+          {{ t("builds", "subtitle") }}
         </p>
       </div>
     </header>

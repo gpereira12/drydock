@@ -22,6 +22,7 @@ import {
 import ConfirmDialog from "./ConfirmDialog.vue";
 import CreateContainerModal from "./CreateContainerModal.vue";
 import GroupModal from "./GroupModal.vue";
+import { useI18n } from "../composables/useI18n";
 import type { DrawerTab } from "./ContainerDrawer.vue";
 import type {
   ContainerGroup,
@@ -60,6 +61,7 @@ const emit = defineEmits<{
   (e: "rebuild", container: ContainerSummary): void;
 }>();
 
+const { t } = useI18n();
 const search = ref("");
 const stateFilter = ref<"all" | "running" | "stopped">("all");
 const groupMode = ref<GroupMode>("stack");
@@ -325,9 +327,9 @@ const groupedStacks = computed<RenderedGroup[]>(() => {
     <!-- Header -->
     <header class="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-6 py-4">
       <div>
-        <h1 class="text-base font-semibold text-zinc-100">Containers</h1>
+        <h1 class="text-base font-semibold text-zinc-100">{{ t("containers", "title") }}</h1>
         <p class="text-xs text-zinc-500">
-          Organize by Compose stack, image namespace, or custom groups
+          {{ t("containers", "subtitle") }}
         </p>
       </div>
 
@@ -336,9 +338,9 @@ const groupedStacks = computed<RenderedGroup[]>(() => {
         <div class="flex rounded-lg border border-border-subtle bg-surface-elevated p-0.5 text-xs">
           <button
             v-for="mode in ([
-              { id: 'stack', label: 'Stack' },
-              { id: 'image', label: 'Image' },
-              { id: 'custom', label: 'Custom' },
+              { id: 'stack', label: t('containers', 'modeStack') },
+              { id: 'image', label: t('containers', 'modeImage') },
+              { id: 'custom', label: t('containers', 'modeCustom') },
             ] as const)"
             :key="mode.id"
             type="button"
@@ -361,7 +363,7 @@ const groupedStacks = computed<RenderedGroup[]>(() => {
           @click="createModalOpen = true"
         >
           <Plus class="h-3.5 w-3.5" />
-          New Container
+          {{ t("containers", "newContainer") }}
         </button>
 
         <button
@@ -370,7 +372,7 @@ const groupedStacks = computed<RenderedGroup[]>(() => {
           @click="openCreateGroup"
         >
           <FolderPlus class="h-3.5 w-3.5 text-sky-400" />
-          New Group
+          {{ t("containers", "newGroup") }}
         </button>
 
         <!-- Filter Pills -->

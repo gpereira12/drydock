@@ -3,7 +3,7 @@
 cask "drydock" do
   arch arm: "arm64", intel: "amd64"
 
-  version "0.4.0"
+  version "1.0.0"
   sha256 arm:   "REPLACE_WITH_ARM64_SHA256",
          intel: "REPLACE_WITH_AMD64_SHA256"
 

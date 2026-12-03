@@ -57,7 +57,11 @@ jobs:
           mkdir -p frontend/dist && touch frontend/dist/.keep
           export PATH="$(go env GOPATH)/bin:$PATH"
           cd frontend && npm ci && cd ..
-          wails3 build
+          if [ "${{ matrix.platform }}" = "darwin" ]; then
+            wails3 package
+          else
+            wails3 build
+          fi
 
       - name: Package macOS (ad-hoc signed)
         if: matrix.platform == 'darwin'

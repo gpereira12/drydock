@@ -9,6 +9,7 @@ import {
   Loader2,
 } from "lucide-vue-next";
 import ConfirmDialog from "./ConfirmDialog.vue";
+import { useI18n } from "../composables/useI18n";
 import type {
   DiskUsage,
   ImageSummary,
@@ -31,6 +32,7 @@ const props = defineProps<{
   removeVolume: (name: string) => Promise<boolean>;
 }>();
 
+const { t } = useI18n();
 const subTab = ref<StorageTab>("overview");
 
 const pruneOpts = reactive<PruneOptions>({
@@ -159,18 +161,18 @@ const breakdown = computed(() => {
   <div class="flex h-full flex-col">
     <header class="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-6 py-4">
       <div>
-        <h1 class="text-base font-semibold text-zinc-100">Storage &amp; Maintenance</h1>
+        <h1 class="text-base font-semibold text-zinc-100">{{ t("storage", "title") }}</h1>
         <p class="text-xs text-zinc-500">
-          Inspect disk consumption, prune selectively, and manage images &amp; volumes
+          {{ t("storage", "subtitle") }}
         </p>
       </div>
 
       <div class="flex rounded-lg border border-border-subtle bg-surface-elevated p-0.5 text-xs">
         <button
           v-for="tab in ([
-            { id: 'overview', label: 'Overview & Prune' },
-            { id: 'images', label: `Images (${images.length})` },
-            { id: 'volumes', label: `Volumes (${volumes.length})` },
+            { id: 'overview', label: t('storage', 'tabOverview') },
+            { id: 'images', label: t('storage', 'tabImages', { count: images.length }) },
+            { id: 'volumes', label: t('storage', 'tabVolumes', { count: volumes.length }) },
           ] as const)"
           :key="tab.id"
           type="button"

@@ -34,6 +34,23 @@ Drydock gives you a fast, enterprise-grade visual interface (~45–75 MB RAM) ov
 
 ---
 
+## How to Use Drydock
+
+1. **Containers & Grouping (`Stack` | `Image` | `Custom`):**
+   - Switch grouping modes in the top bar or click **New Group** to create custom folders with auto-match rules (e.g. `redis, postgres, nginx`).
+   - Use **Start All / Stop All / Restart All** on any group header to manage multiple services together.
+   - Click **+ New Container** to spin up any image with automatic *Smart Pull*.
+   - Click the **Hammer (Rebuild)** icon on any Compose container to rebuild that single service (`--no-deps`) with live BuildKit output.
+2. **Logs, Interactive Shell & Inspect:**
+   - Click the **Terminal** or **Inspect** icon on a container to open the slide-over drawer with **Logs**, embedded **`xterm.js` Terminal**, and **Inspect** (with automatic secret masking for `PASSWORD`/`SECRET`/`TOKEN` env vars).
+3. **Storage & Selective Maintenance:**
+   - Open **Storage & Prune** to inspect `/system/df`, selectively prune **Stopped Containers**, **Dangling Images**, **Unused Volumes**, or **Build Cache**, or delete individual images and volumes.
+4. **Keyboard-First (`Cmd+K` / `Ctrl+K`) & Multi-Language (`EN` / `PT` / `ES`):**
+   - Press `Cmd+K` (`Ctrl+K` on Windows/Linux) anywhere to jump between views, open container logs/shell, or copy your MCP config.
+   - Switch between **English**, **Português**, and **Español** directly from the sidebar.
+
+---
+
 ## Architecture
 
 Drydock follows **Clean Architecture (Policy vs. Detail)** so the UI never couples directly to Docker's wire protocol or a specific VM provider:
