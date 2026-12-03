@@ -51,11 +51,52 @@ func DiscoverSocket() string {
 		return "unix:///var/run/docker.sock"
 	}
 
+	for _, podmanSock := range podmanSocketPaths(home) {
+		if fileExists(podmanSock) {
+			return "unix://" + podmanSock
+		}
+	}
+
 	if home != "" {
 		return "unix://" + filepath.Join(home, ".colima", "default", "docker.sock")
 	}
 
 	return "unix:///var/run/docker.sock"
+}
+
+func podmanSocketPaths(home string) []string {
+	var paths []string
+	if xdg := strings.TrimSpace(os.Getenv("XDG_RUNTIME_DIR")); xdg != "" {
+		paths = append(paths, filepath.Join(xdg, "podman", "podman.sock"))
+	}
+	if home != "" {
+		paths = append(paths,
+			filepath.Join(home, ".local", "share", "containers", "podman", "machine", "podman.sock"),
+			filepath.Join(home, ".local", "share", "containers", "podman", "machine", "applehv", "podman.sock"),
+			filepath.Join(home, ".local", "share", "containers", "podman", "machine", "qemu", "podman.sock"),
+		)
+	}
+	if runtime.GOOS == "linux" {
+		if uid := os.Getuid(); uid >= 0 {
+			paths = append(paths, filepath.Join("/run/user", strings.TrimSpace(strconvItoa(uid)), "podman", "podman.sock"))
+		}
+		paths = append(paths, "/run/podman/podman.sock")
+	}
+	return paths
+}
+
+func strconvItoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	var buf [20]byte
+	i := len(buf)
+	for n > 0 {
+		i--
+		buf[i] = byte('0' + n%10)
+		n /= 10
+	}
+	return string(buf[i:])
 }
 
 func discoverFromDockerContext(home string) string {
@@ -154,8 +195,20 @@ func ListContexts(activeHost string) []domain.DockerContextInfo {
 
 	if runtime.GOOS == "windows" {
 		add("default (windows)", "npipe:////./pipe/docker_engine")
-	} else if fileExists("/var/run/docker.sock") {
-		add("default", "unix:///var/run/docker.sock")
+	} else {
+		if fileExists("/var/run/docker.sock") {
+			add("default", "unix:///var/run/docker.sock")
+		}
+		for _, podmanSock := range podmanSocketPaths(home) {
+			if fileExists(podmanSock) {
+				add("podman", "unix://"+podmanSock)
+				break
+			}
+		}
+	}
+
+	for _, rh := range ListSavedRemoteHosts() {
+		add(rh.Name+" (ssh)", rh.Host)
 	}
 
 	if activeHost != "" {

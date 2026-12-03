@@ -6,6 +6,7 @@ import (
 	"drydock/internal/docker"
 	"drydock/internal/domain"
 	"drydock/internal/groups"
+	rtpkg "drydock/internal/runtime"
 	"drydock/internal/terminal"
 	"drydock/internal/updater"
 	"encoding/json"
@@ -385,4 +386,28 @@ func (s *DrydockService) StopColima() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	return s.runtime.Stop(ctx)
+}
+
+func (s *DrydockService) SaveRemoteHost(name, host string) ([]domain.DockerContextInfo, error) {
+	if _, err := docker.SaveRemoteHost(name, host); err != nil {
+		return nil, err
+	}
+	return s.ListContexts(), nil
+}
+
+func (s *DrydockService) DeleteRemoteHost(host string) ([]domain.DockerContextInfo, error) {
+	if _, err := docker.DeleteRemoteHost(host); err != nil {
+		return nil, err
+	}
+	return s.ListContexts(), nil
+}
+
+func (s *DrydockService) CheckOnboarding() domain.OnboardingStatus {
+	return rtpkg.CheckOnboarding()
+}
+
+func (s *DrydockService) RunOneClickSetup() (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	return rtpkg.RunOneClickSetup(ctx)
 }

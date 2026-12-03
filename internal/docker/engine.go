@@ -24,6 +24,7 @@ type Engine struct {
 	endpoint string
 	baseURL  string
 	client   *http.Client
+	sshMgr   SSHTunnelManager
 }
 
 // NewEngine creates a Docker Engine client for the given endpoint (e.g., unix:///..., http://...).
@@ -55,7 +56,16 @@ func (e *Engine) SwitchEndpoint(endpoint string) {
 	case strings.HasPrefix(endpoint, "http://"), strings.HasPrefix(endpoint, "https://"):
 		baseURL = strings.TrimRight(endpoint, "/")
 	case strings.HasPrefix(endpoint, "tcp://"):
+		e.sshMgr.Close()
 		baseURL = "http://" + strings.TrimPrefix(endpoint, "tcp://")
+	case strings.HasPrefix(endpoint, "ssh://"):
+		if localTCP, err := e.sshMgr.EnsureTunnel(endpoint); err == nil {
+			baseURL = "http://" + strings.TrimPrefix(localTCP, "tcp://")
+		} else {
+			baseURL = "http://127.0.0.1:0"
+		}
+	default:
+		e.sshMgr.Close()
 	}
 
 	e.mu.Lock()

@@ -76,6 +76,18 @@ type ContainerGroup struct {
 	Name           string   `json:"name"`
 	MatchPatterns  []string `json:"matchPatterns"`
 	ContainerNames []string `json:"containerNames"`
+	MCPPolicy      string   `json:"mcpPolicy"` // "read-write" (default) | "read-only" | "deny"
+}
+
+// OnboardingStatus reports detected local runtime tools for the 1-click Onboarding Wizard.
+type OnboardingStatus struct {
+	OS             string `json:"os"`
+	HasDockerCLI   bool   `json:"hasDockerCli"`
+	HasColima      bool   `json:"hasColima"`
+	HasPodman      bool   `json:"hasPodman"`
+	HasHomebrew    bool   `json:"hasHomebrew"`
+	RecommendedCmd string `json:"recommendedCmd"`
+	CanOneClick    bool   `json:"canOneClick"`
 }
 
 // DiskUsage represents Docker storage consumption across resource types.
