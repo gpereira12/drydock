@@ -31,6 +31,7 @@ var trayIcon []byte
 func init() {
 	application.RegisterEvent[domain.BuildLogEvent]("build:log")
 	application.RegisterEvent[domain.BuildRecord]("build:status")
+	application.RegisterEvent[string]("docker:changed")
 }
 
 func main() {
@@ -142,6 +143,10 @@ func main() {
 		app.Quit()
 	})
 	tray.SetMenu(trayMenu)
+
+	go engine.WatchEvents(context.Background(), func(action string) {
+		app.Event.Emit("docker:changed", action)
+	})
 
 	if err := app.Run(); err != nil {
 		log.Fatal(err)

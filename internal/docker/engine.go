@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"drydock/internal/domain"
@@ -70,6 +71,53 @@ func (e *Engine) Endpoint() string {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	return e.endpoint
+}
+
+// WatchEvents streams Docker daemon events (container/image/volume) and calls onChange.
+// It reconnects automatically if the runtime restarts.
+func (e *Engine) WatchEvents(ctx context.Context, onChange func(action string)) {
+	for {
+		if ctx.Err() != nil {
+			return
+		}
+		e.streamEventsOnce(ctx, onChange)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(3 * time.Second):
+		}
+	}
+}
+
+func (e *Engine) streamEventsOnce(ctx context.Context, onChange func(action string)) {
+	baseURL, baseClient := e.httpState()
+	streamClient := &http.Client{Transport: baseClient.Transport}
+	path := `/events?filters=` + url.QueryEscape(`{"type":["container","image","volume"]}`)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+path, nil)
+	if err != nil {
+		return
+	}
+	resp, err := streamClient.Do(req)
+	if err != nil {
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		return
+	}
+
+	scanner := bufio.NewScanner(resp.Body)
+	scanner.Buffer(make([]byte, 0, 16*1024), 256*1024)
+	for scanner.Scan() {
+		var ev struct {
+			Action string `json:"Action"`
+		}
+		if json.Unmarshal(scanner.Bytes(), &ev) == nil && ev.Action != "" {
+			if onChange != nil {
+				onChange(ev.Action)
+			}
+		}
+	}
 }
 
 func (e *Engine) httpState() (string, *http.Client) {

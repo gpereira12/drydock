@@ -21,11 +21,13 @@ const {
   builds,
   liveBuildLogs,
   diskUsage,
+  refreshing,
+  hasExternalChanges,
   pendingAction,
   errorMessage,
   pruneFeedback,
   updateInfo,
-  refreshAll,
+  manualRefresh,
   createContainer,
   runContainerAction,
   runBatchAction,
@@ -99,12 +101,14 @@ const runningCount = computed(
       :container-count="containers.length"
       :running-count="runningCount"
       :colima-busy="pendingAction?.target === 'colima'"
+      :refreshing="refreshing"
+      :has-external-changes="hasExternalChanges"
       :get-mcp-config="getMCPConfig"
       @toggle-colima="toggleColima"
       @switch-context="switchContext"
       @open-palette="paletteOpen = true"
       @open-update="openReleasePage"
-      @refresh="refreshAll"
+      @refresh="manualRefresh"
     />
 
     <main class="flex min-w-0 flex-1 flex-col overflow-hidden">

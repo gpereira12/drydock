@@ -18,6 +18,8 @@ const props = defineProps<{
   containerCount: number;
   runningCount: number;
   colimaBusy: boolean;
+  refreshing: boolean;
+  hasExternalChanges: boolean;
   getMcpConfig: () => Promise<string>;
 }>();
 
@@ -73,11 +75,22 @@ const navItems: { id: ActiveTab; labelKey: "containers" | "storage" | "builds"; 
         </div>
         <button
           type="button"
-          title="Refresh"
-          class="rounded-md p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-200"
+          :disabled="refreshing"
+          :title="hasExternalChanges ? 'External changes detected — click to refresh' : t('nav', 'refresh')"
+          class="relative rounded-md p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-200 disabled:opacity-60"
           @click="emit('refresh')"
         >
-          <RefreshCw class="h-3.5 w-3.5" />
+          <span
+            v-if="hasExternalChanges && !refreshing"
+            class="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5"
+          >
+            <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400 opacity-75" />
+            <span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-sky-400" />
+          </span>
+          <RefreshCw
+            class="h-3.5 w-3.5"
+            :class="refreshing ? 'animate-spin text-sky-400' : hasExternalChanges ? 'text-sky-300' : ''"
+          />
         </button>
       </div>
 

@@ -52,6 +52,8 @@ export function useDrydock() {
   const liveBuildLogs = ref<Record<string, string>>({});
   const diskUsage = ref<DiskUsage | null>(null);
   const loading = ref(false);
+  const refreshing = ref(false);
+  const hasExternalChanges = ref(false);
   const pendingAction = ref<PendingAction | null>(null);
   const errorMessage = ref<string | null>(null);
   const pruneFeedback = ref<PruneResult | null>(null);
@@ -151,6 +153,18 @@ export function useDrydock() {
       await refreshAll();
     } finally {
       loading.value = false;
+    }
+  }
+
+  async function manualRefresh() {
+    if (refreshing.value) return;
+    refreshing.value = true;
+    hasExternalChanges.value = false;
+    const minSpin = new Promise((r) => setTimeout(r, 400));
+    try {
+      await Promise.all([refreshAll(), minSpin]);
+    } finally {
+      refreshing.value = false;
     }
   }
 
@@ -417,6 +431,11 @@ export function useDrydock() {
         if (rec.status === "success") {
           void refreshAll();
         }
+      }),
+      Events.On("docker:changed", () => {
+        if (!pendingAction.value && !refreshing.value) {
+          hasExternalChanges.value = true;
+        }
       })
     );
     timer = setInterval(() => {
@@ -442,11 +461,14 @@ export function useDrydock() {
     liveBuildLogs,
     diskUsage,
     loading,
+    refreshing,
+    hasExternalChanges,
     pendingAction,
     errorMessage,
     pruneFeedback,
     updateInfo,
     refreshAll,
+    manualRefresh,
     createContainer,
     runContainerAction,
     runBatchAction,
