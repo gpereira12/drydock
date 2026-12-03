@@ -298,6 +298,32 @@ export function useDrydock() {
   }
 
   async function inspectContainer(id: string): Promise<ContainerInspect> {
+    if (typeof window !== "undefined" && window.location.search.includes("demo=1")) {
+      const c = containers.value.find((item) => item.id === id);
+      return {
+        id: c?.id ?? id,
+        name: c?.name ?? "acme-backend-api-1",
+        image: c?.image ?? "acme/backend-api:latest",
+        created: "2026-12-03T10:15:00Z",
+        env: [
+          "NODE_ENV=production",
+          "PORT=3000",
+          "DATABASE_URL=postgres://acme:supersecret@postgres-16-local:5432/acme",
+          "REDIS_URL=redis://redis-7-cache:6379",
+          "JWT_SECRET=sk_live_98a7f6e5d4c3b2a1",
+          "LOG_LEVEL=info",
+        ],
+        mounts: [
+          { type: "bind", source: "/Users/dev/projects/acme-platform/api/src", destination: "/app/src", rw: true },
+          { type: "bind", source: "/Users/dev/projects/acme-platform/config/nginx.conf", destination: "/etc/nginx/conf.d/default.conf", rw: false },
+          { type: "volume", source: "/var/lib/docker/volumes/acme_uploads/_data", destination: "/app/uploads", rw: true },
+        ],
+        networks: [
+          { name: "acme_default", ipAddress: "172.18.0.4", gateway: "172.18.0.1" },
+          { name: "local_infra", ipAddress: "172.19.0.8", gateway: "172.19.0.1" },
+        ],
+      };
+    }
     return DrydockService.InspectContainer(id);
   }
 

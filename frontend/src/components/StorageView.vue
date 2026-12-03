@@ -122,36 +122,44 @@ const breakdown = computed(() => {
   const total = Math.max(du.totalSize, 1);
   return [
     {
-      label: "Images",
+      id: "images" as const,
+      label: t("storage", "imagesLabel"),
       size: du.imagesSize,
-      count: `${du.imagesCount} images`,
+      count: t("storage", "imagesCount", { count: du.imagesCount }),
       pct: Math.round((du.imagesSize / total) * 100),
       color: "bg-sky-500",
       icon: Layers,
+      targetTab: "images" as StorageTab | null,
     },
     {
-      label: "Containers",
+      id: "containers" as const,
+      label: t("storage", "containersLabel"),
       size: du.containersSize,
-      count: `${du.containersCount} containers`,
+      count: t("storage", "containersCount", { count: du.containersCount }),
       pct: Math.round((du.containersSize / total) * 100),
       color: "bg-emerald-500",
       icon: Package,
+      targetTab: null as StorageTab | null,
     },
     {
-      label: "Volumes",
+      id: "volumes" as const,
+      label: t("storage", "volumesLabel"),
       size: du.volumesSize,
-      count: `${du.volumesCount} volumes`,
+      count: t("storage", "volumesCount", { count: du.volumesCount }),
       pct: Math.round((du.volumesSize / total) * 100),
       color: "bg-amber-500",
       icon: Database,
+      targetTab: "volumes" as StorageTab | null,
     },
     {
-      label: "Build Cache",
+      id: "buildCache" as const,
+      label: t("storage", "buildCache"),
       size: du.buildCacheSize,
-      count: "BuildKit cache",
+      count: t("storage", "buildKitCache"),
       pct: Math.round((du.buildCacheSize / total) * 100),
       color: "bg-violet-500",
       icon: HardDrive,
+      targetTab: null as StorageTab | null,
     },
   ];
 });
@@ -203,40 +211,53 @@ const breakdown = computed(() => {
       <template v-if="subTab === 'overview'">
         <div class="rounded-xl border border-border-subtle bg-surface-elevated p-5">
           <div class="flex items-baseline justify-between">
-            <span class="text-xs font-medium text-zinc-400">Total Disk Usage</span>
+            <span class="text-xs font-medium text-zinc-400">{{ t("storage", "totalDisk") }}</span>
             <span class="font-mono text-2xl font-semibold text-zinc-100">
               {{ formatBytes(diskUsage?.totalSize ?? 0) }}
             </span>
           </div>
 
-          <div class="mt-4 flex h-3 w-full overflow-hidden rounded-full bg-zinc-900">
+          <div class="mt-3.5 flex h-2.5 w-full overflow-hidden rounded-full bg-zinc-900">
             <div
               v-for="item in breakdown"
-              :key="item.label"
+              :key="item.id"
               :class="item.color"
               :style="{ width: `${item.pct}%` }"
-              :title="`${item.label}: ${formatBytes(item.size)}`"
+              :title="`${item.label}: ${formatBytes(item.size)} (${item.pct}%)`"
             />
+          </div>
+
+          <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-zinc-400">
+            <div v-for="item in breakdown" :key="item.id" class="flex items-center gap-1.5">
+              <span class="h-2 w-2 rounded-full" :class="item.color" />
+              <span>{{ item.label }}</span>
+              <span class="font-mono text-zinc-500">{{ item.pct }}%</span>
+            </div>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <div
             v-for="item in breakdown"
-            :key="item.label"
-            class="rounded-xl border border-border-subtle bg-surface-elevated p-4"
+            :key="item.id"
+            class="rounded-xl border border-border-subtle bg-surface-elevated p-4 transition"
+            :class="item.targetTab ? 'cursor-pointer hover:border-sky-500/40' : ''"
+            @click="item.targetTab && (subTab = item.targetTab)"
           >
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2">
-                <span class="h-2.5 w-2.5 rounded-full" :class="item.color" />
+                <span class="h-2 w-2 rounded-full" :class="item.color" />
                 <span class="text-xs font-medium text-zinc-300">{{ item.label }}</span>
               </div>
-              <component :is="item.icon" class="h-4 w-4 text-zinc-500" />
+              <component :is="item.icon" class="h-3.5 w-3.5 text-zinc-500" />
             </div>
-            <div class="mt-3 font-mono text-xl font-semibold text-zinc-100">
+            <div class="mt-3 font-mono text-lg font-semibold text-zinc-100">
               {{ formatBytes(item.size) }}
             </div>
-            <div class="mt-1 text-[11px] text-zinc-500">{{ item.count }}</div>
+            <div class="mt-1 flex items-center justify-between text-[11px] text-zinc-500">
+              <span>{{ item.count }}</span>
+              <span class="font-mono">{{ item.pct }}%</span>
+            </div>
           </div>
         </div>
 
@@ -244,9 +265,9 @@ const breakdown = computed(() => {
         <div class="rounded-xl border border-border-subtle bg-surface-elevated p-5">
           <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h2 class="text-xs font-semibold text-zinc-200">Selective Prune</h2>
+              <h2 class="text-xs font-semibold text-zinc-200">{{ t("storage", "selectivePrune") }}</h2>
               <p class="mt-0.5 text-[11px] text-zinc-500">
-                Choose exactly which unused resources to clean up.
+                {{ t("storage", "selectivePruneDesc") }}
               </p>
             </div>
             <button
@@ -257,26 +278,38 @@ const breakdown = computed(() => {
             >
               <Loader2 v-if="pendingAction?.target === 'prune'" class="h-3.5 w-3.5 animate-spin" />
               <Trash2 v-else class="h-3.5 w-3.5" />
-              {{ pendingAction?.target === "prune" ? "Pruning..." : "Prune Selected" }}
+              {{ pendingAction?.target === "prune" ? t("storage", "pruning") : t("storage", "pruneSelected") }}
             </button>
           </div>
 
-          <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-border-subtle bg-surface px-3 py-2 text-xs text-zinc-300">
+          <div class="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <label
+              class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs transition"
+              :class="pruneOpts.containers ? 'border-sky-500/40 bg-sky-500/10 text-zinc-100' : 'border-border-subtle bg-surface text-zinc-400'"
+            >
               <input v-model="pruneOpts.containers" type="checkbox" class="rounded border-zinc-700 bg-zinc-900 text-sky-500" />
-              Stopped Containers
+              {{ t("storage", "stoppedContainers") }}
             </label>
-            <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-border-subtle bg-surface px-3 py-2 text-xs text-zinc-300">
+            <label
+              class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs transition"
+              :class="pruneOpts.images ? 'border-sky-500/40 bg-sky-500/10 text-zinc-100' : 'border-border-subtle bg-surface text-zinc-400'"
+            >
               <input v-model="pruneOpts.images" type="checkbox" class="rounded border-zinc-700 bg-zinc-900 text-sky-500" />
-              Dangling Images
+              {{ t("storage", "danglingImages") }}
             </label>
-            <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-border-subtle bg-surface px-3 py-2 text-xs text-zinc-300">
-              <input v-model="pruneOpts.volumes" type="checkbox" class="rounded border-zinc-700 bg-zinc-900 text-sky-500" />
-              Unused Volumes
+            <label
+              class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs transition"
+              :class="pruneOpts.volumes ? 'border-amber-500/40 bg-amber-500/10 text-zinc-100' : 'border-border-subtle bg-surface text-zinc-400'"
+            >
+              <input v-model="pruneOpts.volumes" type="checkbox" class="rounded border-zinc-700 bg-zinc-900 text-amber-500" />
+              {{ t("storage", "unusedVolumes") }}
             </label>
-            <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-border-subtle bg-surface px-3 py-2 text-xs text-zinc-300">
+            <label
+              class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs transition"
+              :class="pruneOpts.buildCache ? 'border-sky-500/40 bg-sky-500/10 text-zinc-100' : 'border-border-subtle bg-surface text-zinc-400'"
+            >
               <input v-model="pruneOpts.buildCache" type="checkbox" class="rounded border-zinc-700 bg-zinc-900 text-sky-500" />
-              Build Cache
+              {{ t("storage", "buildCache") }}
             </label>
           </div>
         </div>
@@ -288,7 +321,7 @@ const breakdown = computed(() => {
         class="overflow-hidden rounded-xl border border-border-subtle bg-surface-elevated"
       >
         <div v-if="images.length === 0" class="p-8 text-center text-xs text-zinc-500">
-          No local images found.
+          {{ t("storage", "noImages") }}
         </div>
         <div v-else class="divide-y divide-border-subtle">
           <div
@@ -329,7 +362,7 @@ const breakdown = computed(() => {
         class="overflow-hidden rounded-xl border border-border-subtle bg-surface-elevated"
       >
         <div v-if="volumes.length === 0" class="p-8 text-center text-xs text-zinc-500">
-          No local volumes found.
+          {{ t("storage", "noVolumes") }}
         </div>
         <div v-else class="divide-y divide-border-subtle">
           <div
