@@ -305,6 +305,7 @@ export function useDrydock() {
         name: c?.name ?? "acme-backend-api-1",
         image: c?.image ?? "acme/backend-api:latest",
         created: "2026-12-03T10:15:00Z",
+        restartCount: 0,
         env: [
           "NODE_ENV=production",
           "PORT=3000",

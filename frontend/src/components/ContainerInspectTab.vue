@@ -205,7 +205,15 @@ async function copyAllEnv() {
               </div>
             </div>
             <div class="rounded-xl border border-border-subtle bg-surface-elevated p-3.5">
-              <div class="text-[11px] font-medium text-zinc-500">Container ID</div>
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-medium text-zinc-500">Container ID</span>
+                <span
+                  class="rounded px-1.5 py-0.5 font-mono text-[10px]"
+                  :class="(inspectData.restartCount ?? 0) > 0 ? 'bg-amber-500/15 text-amber-300' : 'bg-zinc-800 text-zinc-400'"
+                >
+                  Restarts: {{ inspectData.restartCount ?? 0 }}
+                </span>
+              </div>
               <div class="mt-1 flex items-center justify-between gap-2">
                 <span class="truncate font-mono text-xs text-zinc-200" :title="inspectData.id">{{ container.shortId }}</span>
                 <button type="button" class="shrink-0 rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200" @click="copyText('cid', inspectData.id)">

@@ -29,6 +29,7 @@ const ContainersMapView = defineAsyncComponent(
 import ConfirmDialog from "./ConfirmDialog.vue";
 import CreateContainerModal from "./CreateContainerModal.vue";
 import GroupModal from "./GroupModal.vue";
+import OnboardingCard from "./OnboardingCard.vue";
 import { useI18n } from "../composables/useI18n";
 import type { DrawerTab } from "./ContainerDrawer.vue";
 import type {
@@ -507,14 +508,8 @@ const groupedStacks = computed<RenderedGroup[]>(() => {
 
     <!-- Body -->
     <div class="flex-1 overflow-y-auto p-6">
-      <div
-        v-if="!runtimeRunning"
-        class="flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-border-subtle text-center"
-      >
-        <p class="text-sm font-medium text-zinc-300">Container runtime is not running</p>
-        <p class="mt-1 text-xs text-zinc-500">
-          Start Colima from the sidebar or ensure your Docker socket is active.
-        </p>
+      <div v-if="!runtimeRunning" class="py-10">
+        <OnboardingCard />
       </div>
 
       <div

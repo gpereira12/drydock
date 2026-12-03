@@ -60,8 +60,15 @@ function stopLogFollow() {
   }
 }
 
+function sendResize() {
+  if (ws && ws.readyState === WebSocket.OPEN && term) {
+    ws.send(`\x00resize:${term.cols},${term.rows}`);
+  }
+}
+
 function handleResize() {
   fitAddon?.fit();
+  sendResize();
 }
 
 const termContainer = ref<HTMLElement | null>(null);
@@ -158,6 +165,9 @@ async function connectTerminal() {
     const sess = await props.getTerminalSession(props.container.id);
     term.writeln(`\x1b[36mConnected to ${props.container.name} (sh)...\x1b[0m`);
     ws = new WebSocket(sess.url);
+    ws.onopen = () => {
+      sendResize();
+    };
     ws.onmessage = (ev) => {
       if (typeof ev.data === "string") {
         term?.write(ev.data.replace(/\n/g, "\r\n"));

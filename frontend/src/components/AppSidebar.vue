@@ -19,6 +19,7 @@ import {
 } from "lucide-vue-next";
 import * as DrydockService from "../../bindings/drydock/internal/services/drydockservice.js";
 import DrydockLogo from "./DrydockLogo.vue";
+import RemoteHostModal from "./RemoteHostModal.vue";
 import { useI18n, type Locale } from "../composables/useI18n";
 import { useTheme, type ThemeMode } from "../composables/useTheme";
 import type { ActiveTab } from "../composables/useDrydock";
@@ -45,6 +46,33 @@ const { locale, setLocale, t } = useI18n();
 const { themeMode, setTheme } = useTheme();
 const copiedMcp = ref(false);
 const settingsOpen = ref(false);
+const sshModalOpen = ref(false);
+const sshSaving = ref(false);
+const sshError = ref<string | null>(null);
+
+async function handleSaveSSH(name: string, host: string, remoteSocket: string) {
+  sshSaving.value = true;
+  sshError.value = null;
+  try {
+    await DrydockService.SaveRemoteHost(name, host, remoteSocket);
+    emit("refresh");
+    sshModalOpen.value = false;
+  } catch (err) {
+    sshError.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    sshSaving.value = false;
+  }
+}
+
+async function handleDeleteSSH(host: string) {
+  sshError.value = null;
+  try {
+    await DrydockService.DeleteRemoteHost(host);
+    emit("refresh");
+  } catch (err) {
+    sshError.value = err instanceof Error ? err.message : String(err);
+  }
+}
 
 const themes: { id: ThemeMode; label: string; icon: typeof Monitor }[] = [
   { id: "system", label: "System", icon: Monitor },
@@ -232,9 +260,18 @@ const navItems: {
           </div>
         </div>
 
-        <div v-if="contexts.length > 1">
-          <div class="mb-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
-            Docker Context
+        <div>
+          <div class="mb-1 flex items-center justify-between">
+            <span class="text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+              Docker Context
+            </span>
+            <button
+              type="button"
+              class="rounded px-1.5 py-0.5 text-[10px] font-medium text-sky-400 hover:bg-sky-500/15"
+              @click="settingsOpen = false; sshModalOpen = true"
+            >
+              + SSH
+            </button>
           </div>
           <select
             :value="contexts.find((c) => c.active)?.host || runtime?.socketPath"
@@ -333,5 +370,15 @@ const navItems: {
         </div>
       </div>
     </div>
+
+    <RemoteHostModal
+      :open="sshModalOpen"
+      :contexts="contexts"
+      :saving="sshSaving"
+      :error="sshError"
+      @save="handleSaveSSH"
+      @delete="handleDeleteSSH"
+      @cancel="sshModalOpen = false"
+    />
   </aside>
 </template>
