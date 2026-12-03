@@ -206,6 +206,7 @@ func (e *Engine) ListContainers(ctx context.Context) ([]domain.ContainerSummary,
 			Image:             c.Image,
 			State:             c.State,
 			Status:            c.Status,
+			Health:            parseHealth(c.Status),
 			ComposeProject:    c.Labels["com.docker.compose.project"],
 			ComposeService:    c.Labels["com.docker.compose.service"],
 			ComposeWorkingDir: c.Labels["com.docker.compose.project.working_dir"],
@@ -216,6 +217,20 @@ func (e *Engine) ListContainers(ctx context.Context) ([]domain.ContainerSummary,
 		})
 	}
 	return out, nil
+}
+
+func parseHealth(status string) string {
+	low := strings.ToLower(status)
+	switch {
+	case strings.Contains(low, "(unhealthy)"):
+		return "unhealthy"
+	case strings.Contains(low, "(healthy)"):
+		return "healthy"
+	case strings.Contains(low, "(health: starting)"):
+		return "starting"
+	default:
+		return ""
+	}
 }
 
 func (e *Engine) PullImage(ctx context.Context, image string) error {

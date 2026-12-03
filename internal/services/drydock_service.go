@@ -388,8 +388,8 @@ func (s *DrydockService) StopColima() error {
 	return s.runtime.Stop(ctx)
 }
 
-func (s *DrydockService) SaveRemoteHost(name, host string) ([]domain.DockerContextInfo, error) {
-	if _, err := docker.SaveRemoteHost(name, host); err != nil {
+func (s *DrydockService) SaveRemoteHost(name, host, remoteSocket string) ([]domain.DockerContextInfo, error) {
+	if _, err := docker.SaveRemoteHost(name, host, remoteSocket); err != nil {
 		return nil, err
 	}
 	return s.ListContexts(), nil

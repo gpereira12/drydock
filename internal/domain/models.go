@@ -6,8 +6,9 @@ type ContainerSummary struct {
 	ShortID        string   `json:"shortId"`
 	Name           string   `json:"name"`
 	Image          string   `json:"image"`
-	State          string   `json:"state"`
-	Status         string   `json:"status"`
+	State             string   `json:"state"`
+	Status            string   `json:"status"`
+	Health            string   `json:"health"` // "healthy" | "unhealthy" | "starting" | ""
 	ComposeProject    string   `json:"composeProject"`
 	ComposeService    string   `json:"composeService"`
 	ComposeWorkingDir string   `json:"composeWorkingDir"`

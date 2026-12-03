@@ -81,11 +81,33 @@ type SSHTunnelManager struct {
 	cmd     *exec.Cmd
 }
 
+// ValidateRemoteSocket validates an optional remote Unix socket path (defaults to /var/run/docker.sock).
+func ValidateRemoteSocket(raw string) (string, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return "/var/run/docker.sock", nil
+	}
+	if !strings.HasPrefix(s, "/") || strings.Contains(s, "..") || strings.ContainsAny(s, " \t\r\n;|&$`\\\"'<>") {
+		return "", fmt.Errorf("invalid remote socket path: %q", raw)
+	}
+	return s, nil
+}
+
 // EnsureTunnel opens (or reuses) a 127.0.0.1 ephemeral tunnel to the remote Docker socket.
 func (m *SSHTunnelManager) EnsureTunnel(rawHost string) (string, error) {
 	ep, err := ValidateSSHHost(rawHost)
 	if err != nil {
 		return "", err
+	}
+
+	remoteSock := "/var/run/docker.sock"
+	for _, saved := range ListSavedRemoteHosts() {
+		if saved.Host == ep.Raw && saved.RemoteSocket != "" {
+			if validSock, vErr := ValidateRemoteSocket(saved.RemoteSocket); vErr == nil {
+				remoteSock = validSock
+			}
+			break
+		}
 	}
 
 	m.mu.Lock()
@@ -114,7 +136,7 @@ func (m *SSHTunnelManager) EnsureTunnel(rawHost string) (string, error) {
 		"-o", "ExitOnForwardFailure=yes",
 		"-o", "ConnectTimeout=8",
 		"-o", "StrictHostKeyChecking=accept-new",
-		"-L", localAddr + ":/var/run/docker.sock",
+		"-L", localAddr + ":" + remoteSock,
 	}
 	if ep.Port != "" {
 		args = append(args, "-p", ep.Port)
@@ -170,8 +192,9 @@ func (m *SSHTunnelManager) closeLocked() {
 
 // SavedRemoteHost represents a persisted SSH remote Docker host.
 type SavedRemoteHost struct {
-	Name string `json:"name"`
-	Host string `json:"host"`
+	Name         string `json:"name"`
+	Host         string `json:"host"`
+	RemoteSocket string `json:"remoteSocket,omitempty"`
 }
 
 func hostsFilePath() string {
@@ -196,9 +219,13 @@ func ListSavedRemoteHosts() []SavedRemoteHost {
 	return out
 }
 
-// SaveRemoteHost validates and persists an SSH remote host.
-func SaveRemoteHost(name, rawHost string) ([]SavedRemoteHost, error) {
+// SaveRemoteHost validates and persists an SSH remote host with optional remote socket path.
+func SaveRemoteHost(name, rawHost, remoteSocket string) ([]SavedRemoteHost, error) {
 	ep, err := ValidateSSHHost(rawHost)
+	if err != nil {
+		return nil, err
+	}
+	validSock, err := ValidateRemoteSocket(remoteSocket)
 	if err != nil {
 		return nil, err
 	}
@@ -212,12 +239,13 @@ func SaveRemoteHost(name, rawHost string) ([]SavedRemoteHost, error) {
 	for i := range hosts {
 		if hosts[i].Host == ep.Raw {
 			hosts[i].Name = name
+			hosts[i].RemoteSocket = validSock
 			updated = true
 			break
 		}
 	}
 	if !updated {
-		hosts = append(hosts, SavedRemoteHost{Name: name, Host: ep.Raw})
+		hosts = append(hosts, SavedRemoteHost{Name: name, Host: ep.Raw, RemoteSocket: validSock})
 	}
 	if err := writeSavedRemoteHosts(hosts); err != nil {
 		return nil, err
