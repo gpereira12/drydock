@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from "vue";
+import { computed, defineAsyncComponent, reactive, ref } from "vue";
 import {
   Play,
   Square,
@@ -9,9 +9,7 @@ import {
   Search,
   Layers,
   X,
-  RefreshCw,
   ChevronDown,
-  ChevronRight,
   Loader2,
   FolderPlus,
   Pencil,
@@ -21,7 +19,13 @@ import {
   MoreHorizontal,
   ChevronsUpDown,
   SlidersHorizontal,
+  List,
+  Network,
 } from "lucide-vue-next";
+
+const ContainersMapView = defineAsyncComponent(
+  () => import("./ContainersMapView.vue")
+);
 import ConfirmDialog from "./ConfirmDialog.vue";
 import CreateContainerModal from "./CreateContainerModal.vue";
 import GroupModal from "./GroupModal.vue";
@@ -66,6 +70,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const search = ref("");
+const viewMode = ref<"list" | "map">("list");
 const stateFilter = ref<"all" | "running" | "stopped">("all");
 const groupMode = ref<GroupMode>("stack");
 const collapsedGroups = reactive<Record<string, boolean>>({});
@@ -373,14 +378,40 @@ const groupedStacks = computed<RenderedGroup[]>(() => {
           </button>
         </div>
 
+        <!-- View Toggle: List | 2D Map -->
+        <div class="flex rounded-lg border border-border-subtle bg-surface-elevated p-0.5">
+          <button
+            type="button"
+            title="List view"
+            class="rounded-md p-1 transition"
+            :class="viewMode === 'list' ? 'bg-sky-500/20 text-sky-300' : 'text-zinc-400 hover:text-zinc-200'"
+            @click="viewMode = 'list'"
+          >
+            <List class="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            title="2D Connectivity Map"
+            class="rounded-md p-1 transition"
+            :class="viewMode === 'map' ? 'bg-sky-500/20 text-sky-300' : 'text-zinc-400 hover:text-zinc-200'"
+            @click="viewMode = 'map'"
+          >
+            <Network class="h-3.5 w-3.5" />
+          </button>
+        </div>
+
         <!-- Collapse / Expand All -->
         <button
+          v-if="viewMode === 'list'"
           type="button"
           :title="allCollapsed ? 'Expand all groups' : 'Collapse all groups'"
-          class="rounded-lg border border-border-subtle bg-surface-elevated p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+          class="rounded-lg border border-border-subtle bg-surface-elevated p-1.5 text-zinc-400 transition-all duration-200 hover:bg-zinc-800 hover:text-zinc-100 active:scale-95"
           @click="toggleCollapseAll"
         >
-          <ChevronsUpDown class="h-4 w-4" />
+          <ChevronsUpDown
+            class="h-4 w-4 transition-transform duration-200"
+            :class="allCollapsed ? 'rotate-180 text-sky-400' : ''"
+          />
         </button>
 
         <!-- View & Filter Popover -->
@@ -496,25 +527,32 @@ const groupedStacks = computed<RenderedGroup[]>(() => {
         </p>
       </div>
 
+      <ContainersMapView
+        v-else-if="viewMode === 'map'"
+        :groups="groupedStacks"
+        :container-stats="containerStats"
+        @open-drawer="(c, tab) => emit('open-drawer', c, tab)"
+      />
+
       <div v-else class="space-y-4">
         <section
           v-for="group in groupedStacks"
           :key="group.name"
-          class="overflow-hidden rounded-xl border border-border-subtle bg-surface-elevated"
+          class="rounded-xl border border-border-subtle bg-surface-elevated"
         >
           <div
-            class="flex items-center justify-between border-b border-border-subtle bg-surface-panel/60 px-4 py-2.5"
+            class="flex items-center justify-between border-border-subtle bg-surface-panel/60 px-4 py-2.5"
+            :class="collapsedGroups[group.name] ? 'rounded-xl' : 'rounded-t-xl border-b'"
           >
             <button
               type="button"
               class="flex items-center gap-2 text-left transition hover:text-white"
               @click="toggleGroup(group.name)"
             >
-              <ChevronRight
-                v-if="collapsedGroups[group.name]"
-                class="h-3.5 w-3.5 text-zinc-500"
+              <ChevronDown
+                class="h-3.5 w-3.5 text-zinc-500 transition-transform duration-200"
+                :class="collapsedGroups[group.name] ? '-rotate-90' : 'rotate-0'"
               />
-              <ChevronDown v-else class="h-3.5 w-3.5 text-zinc-500" />
               <Layers class="h-3.5 w-3.5 text-sky-400" />
               <span class="text-xs font-semibold tracking-wide text-zinc-200">
                 {{ group.name }}
@@ -593,7 +631,7 @@ const groupedStacks = computed<RenderedGroup[]>(() => {
             <div
               v-for="c in group.items"
               :key="c.id"
-              class="flex items-center justify-between gap-4 px-4 py-3 transition hover:bg-zinc-900/60"
+              class="flex items-center justify-between gap-4 px-4 py-3 transition last:rounded-b-xl hover:bg-zinc-900/60"
             >
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-2.5">
