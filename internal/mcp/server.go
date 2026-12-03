@@ -243,10 +243,14 @@ func (s *Server) callTool(ctx context.Context, name string, args map[string]any)
 		if err != nil {
 			return err.Error(), true
 		}
+		grps, _ := s.groupStore.List()
 		state := strArg(args, "state")
 		query := strings.ToLower(strArg(args, "query"))
 		out := make([]domain.ContainerSummary, 0, len(list))
 		for _, c := range list {
+			if CheckContainerRead(c, grps) != nil {
+				continue
+			}
 			if state == "running" && c.State != "running" {
 				continue
 			}
@@ -272,9 +276,12 @@ func (s *Server) callTool(ctx context.Context, name string, args map[string]any)
 		}
 		views := make([]groupView, 0, len(grps))
 		for _, g := range grps {
+			if NormalizePolicy(g.MCPPolicy) == PolicyDeny {
+				continue
+			}
 			var matched []string
 			for _, c := range containers {
-				if groups.MatchesContainer(g, c) {
+				if groups.MatchesContainer(g, c) && CheckContainerRead(c, grps) == nil {
 					matched = append(matched, c.Name)
 				}
 			}
@@ -284,6 +291,9 @@ func (s *Server) callTool(ctx context.Context, name string, args map[string]any)
 
 	case "drydock_get_logs":
 		id := strArg(args, "container_id")
+		if err := s.checkContainerAccessByID(ctx, id, false); err != nil {
+			return err.Error(), true
+		}
 		tail := 200
 		if v, ok := args["tail"].(float64); ok && v > 0 {
 			tail = int(v)
@@ -307,6 +317,9 @@ func (s *Server) callTool(ctx context.Context, name string, args map[string]any)
 		}
 		id := strArg(args, "container_id")
 		action := strArg(args, "action")
+		if err := s.checkContainerAccessByID(ctx, id, true); err != nil {
+			return err.Error(), true
+		}
 		if err := s.execAction(ctx, id, action); err != nil {
 			return err.Error(), true
 		}
@@ -332,6 +345,9 @@ func (s *Server) callTool(ctx context.Context, name string, args map[string]any)
 		if target == nil {
 			return fmt.Sprintf("group %q not found", groupName), true
 		}
+		if err := CheckGroupWrite(*target); err != nil {
+			return err.Error(), true
+		}
 		containers, err := s.engine.ListContainers(ctx)
 		if err != nil {
 			return err.Error(), true
@@ -339,6 +355,9 @@ func (s *Server) callTool(ctx context.Context, name string, args map[string]any)
 		var ids []string
 		for _, c := range containers {
 			if groups.MatchesContainer(*target, c) {
+				if err := CheckContainerWrite(c, grps); err != nil {
+					continue
+				}
 				ids = append(ids, c.ID)
 			}
 		}
@@ -403,6 +422,26 @@ func (s *Server) callTool(ctx context.Context, name string, args map[string]any)
 	default:
 		return fmt.Sprintf("unknown tool: %s", name), true
 	}
+}
+
+func (s *Server) checkContainerAccessByID(ctx context.Context, idOrName string, write bool) error {
+	grps, err := s.groupStore.List()
+	if err != nil || len(grps) == 0 {
+		return nil
+	}
+	containers, err := s.engine.ListContainers(ctx)
+	if err != nil {
+		return nil
+	}
+	for _, c := range containers {
+		if c.ID == idOrName || c.ShortID == idOrName || strings.EqualFold(c.Name, idOrName) {
+			if write {
+				return CheckContainerWrite(c, grps)
+			}
+			return CheckContainerRead(c, grps)
+		}
+	}
+	return nil
 }
 
 func (s *Server) execAction(ctx context.Context, id, action string) error {

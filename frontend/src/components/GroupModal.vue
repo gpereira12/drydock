@@ -21,6 +21,7 @@ const emit = defineEmits<{
 const name = ref("");
 const patternsInput = ref("");
 const selectedNames = ref<string[]>([]);
+const mcpPolicy = ref<"read-write" | "read-only" | "deny">("read-write");
 
 watch(
   () => [props.open, props.initialGroup] as const,
@@ -29,6 +30,8 @@ watch(
     name.value = grp?.name ?? "";
     patternsInput.value = (grp?.matchPatterns ?? []).join(", ");
     selectedNames.value = [...(grp?.containerNames ?? [])];
+    const p = grp?.mcpPolicy;
+    mcpPolicy.value = p === "read-only" || p === "deny" ? p : "read-write";
   },
   { immediate: true }
 );
@@ -56,6 +59,7 @@ function submit() {
     name: trimmed,
     matchPatterns: patterns,
     containerNames: selectedNames.value,
+    mcpPolicy: mcpPolicy.value,
   });
 }
 </script>
@@ -110,6 +114,39 @@ function submit() {
             placeholder="e.g. acme, broker, redis, nginx"
             class="mt-1.5 w-full rounded-lg border border-border-subtle bg-surface px-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:border-sky-500/60 focus:outline-none"
           />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-zinc-300">
+            MCP AI Agent Policy
+          </label>
+          <p class="mt-0.5 text-[11px] text-zinc-500">
+            Controls what AI agents connected via <span class="font-mono">drydock mcp</span> can do with containers in this group.
+          </p>
+          <div class="mt-1.5 flex rounded-lg border border-border-subtle bg-surface p-0.5 text-xs">
+            <button
+              v-for="opt in ([
+                { id: 'read-write', label: 'Read & Write' },
+                { id: 'read-only', label: 'Read-Only' },
+                { id: 'deny', label: 'Deny (Hidden)' },
+              ] as const)"
+              :key="opt.id"
+              type="button"
+              class="flex-1 rounded-md py-1.5 font-medium transition"
+              :class="
+                mcpPolicy === opt.id
+                  ? opt.id === 'deny'
+                    ? 'bg-red-500/20 text-red-300'
+                    : opt.id === 'read-only'
+                      ? 'bg-amber-500/20 text-amber-300'
+                      : 'bg-sky-500/20 text-sky-300'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              "
+              @click="mcpPolicy = opt.id"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
         </div>
 
         <div>
