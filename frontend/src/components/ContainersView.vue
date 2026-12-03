@@ -18,6 +18,9 @@ import {
   Plus,
   Info,
   Hammer,
+  MoreHorizontal,
+  ChevronsUpDown,
+  SlidersHorizontal,
 } from "lucide-vue-next";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import CreateContainerModal from "./CreateContainerModal.vue";
@@ -70,6 +73,22 @@ const collapsedGroups = reactive<Record<string, boolean>>({});
 const groupModalOpen = ref(false);
 const editingGroup = ref<ContainerGroup | null>(null);
 const createModalOpen = ref(false);
+const filterMenuOpen = ref(false);
+const newMenuOpen = ref(false);
+const openRowMenuId = ref<string | null>(null);
+
+const allCollapsed = computed(
+  () =>
+    groupedStacks.value.length > 0 &&
+    groupedStacks.value.every((g) => Boolean(collapsedGroups[g.name]))
+);
+
+function toggleCollapseAll() {
+  const next = !allCollapsed.value;
+  for (const g of groupedStacks.value) {
+    collapsedGroups[g.name] = next;
+  }
+}
 
 async function handleCreateContainer(req: CreateContainerRequest) {
   const ok = await props.createContainer(req);
@@ -333,73 +352,14 @@ const groupedStacks = computed<RenderedGroup[]>(() => {
         </p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2.5">
-        <!-- Group Mode Selector -->
-        <div class="flex rounded-lg border border-border-subtle bg-surface-elevated p-0.5 text-xs">
-          <button
-            v-for="mode in ([
-              { id: 'stack', label: t('containers', 'modeStack') },
-              { id: 'image', label: t('containers', 'modeImage') },
-              { id: 'custom', label: t('containers', 'modeCustom') },
-            ] as const)"
-            :key="mode.id"
-            type="button"
-            class="rounded-md px-2.5 py-1 transition"
-            :class="
-              groupMode === mode.id
-                ? 'bg-sky-500/20 text-sky-300'
-                : 'text-zinc-400 hover:text-zinc-200'
-            "
-            @click="groupMode = mode.id"
-          >
-            {{ mode.label }}
-          </button>
-        </div>
-
-        <button
-          type="button"
-          :disabled="!runtimeRunning"
-          class="flex items-center gap-1.5 rounded-lg bg-sky-500/20 px-2.5 py-1.5 text-xs font-medium text-sky-200 ring-1 ring-sky-500/40 transition hover:bg-sky-500/30 disabled:opacity-40"
-          @click="createModalOpen = true"
-        >
-          <Plus class="h-3.5 w-3.5" />
-          {{ t("containers", "newContainer") }}
-        </button>
-
-        <button
-          type="button"
-          class="flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100"
-          @click="openCreateGroup"
-        >
-          <FolderPlus class="h-3.5 w-3.5 text-sky-400" />
-          {{ t("containers", "newGroup") }}
-        </button>
-
-        <!-- Filter Pills -->
-        <div class="flex rounded-lg border border-border-subtle bg-surface-elevated p-0.5 text-xs">
-          <button
-            v-for="tab in (['all', 'running', 'stopped'] as const)"
-            :key="tab"
-            type="button"
-            class="rounded-md px-2.5 py-1 capitalize transition"
-            :class="
-              stateFilter === tab
-                ? 'bg-zinc-800 text-zinc-100'
-                : 'text-zinc-400 hover:text-zinc-200'
-            "
-            @click="stateFilter = tab"
-          >
-            {{ tab }}
-          </button>
-        </div>
-
+      <div class="flex items-center gap-2">
         <!-- Search -->
         <div class="relative">
           <Search class="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-zinc-500" />
           <input
             v-model="search"
             type="text"
-            placeholder="Search name, image, port..."
+            :placeholder="t('containers', 'searchPlaceholder')"
             class="w-56 rounded-lg border border-border-subtle bg-surface-elevated py-1.5 pr-7 pl-8 text-xs text-zinc-200 placeholder-zinc-500 focus:border-sky-500/60 focus:outline-none"
           />
           <button
@@ -411,6 +371,105 @@ const groupedStacks = computed<RenderedGroup[]>(() => {
           >
             <X class="h-3.5 w-3.5" />
           </button>
+        </div>
+
+        <!-- Collapse / Expand All -->
+        <button
+          type="button"
+          :title="allCollapsed ? 'Expand all groups' : 'Collapse all groups'"
+          class="rounded-lg border border-border-subtle bg-surface-elevated p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+          @click="toggleCollapseAll"
+        >
+          <ChevronsUpDown class="h-4 w-4" />
+        </button>
+
+        <!-- View & Filter Popover -->
+        <div class="relative">
+          <button
+            type="button"
+            class="flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800"
+            @click="filterMenuOpen = !filterMenuOpen; newMenuOpen = false"
+          >
+            <SlidersHorizontal class="h-3.5 w-3.5 text-zinc-400" />
+            <span>{{ groupMode }} • {{ stateFilter }}</span>
+          </button>
+          <div
+            v-if="filterMenuOpen"
+            class="absolute right-0 z-30 mt-1.5 w-52 space-y-3 rounded-xl border border-border-subtle bg-surface-elevated p-3 shadow-2xl"
+          >
+            <div>
+              <div class="mb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                Group By
+              </div>
+              <div class="flex rounded-lg border border-border-subtle bg-surface p-0.5 text-xs">
+                <button
+                  v-for="mode in ([
+                    { id: 'stack', label: t('containers', 'modeStack') },
+                    { id: 'image', label: t('containers', 'modeImage') },
+                    { id: 'custom', label: t('containers', 'modeCustom') },
+                  ] as const)"
+                  :key="mode.id"
+                  type="button"
+                  class="flex-1 rounded-md py-1 transition"
+                  :class="groupMode === mode.id ? 'bg-sky-500/20 text-sky-300' : 'text-zinc-400 hover:text-zinc-200'"
+                  @click="groupMode = mode.id; filterMenuOpen = false"
+                >
+                  {{ mode.label }}
+                </button>
+              </div>
+            </div>
+            <div>
+              <div class="mb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                Status
+              </div>
+              <div class="flex rounded-lg border border-border-subtle bg-surface p-0.5 text-xs">
+                <button
+                  v-for="tab in (['all', 'running', 'stopped'] as const)"
+                  :key="tab"
+                  type="button"
+                  class="flex-1 rounded-md py-1 capitalize transition"
+                  :class="stateFilter === tab ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'"
+                  @click="stateFilter = tab; filterMenuOpen = false"
+                >
+                  {{ tab }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Unified + New Dropdown -->
+        <div class="relative">
+          <button
+            type="button"
+            class="flex items-center gap-1.5 rounded-lg bg-sky-500/20 px-3 py-1.5 text-xs font-medium text-sky-200 ring-1 ring-sky-500/40 transition hover:bg-sky-500/30"
+            @click="newMenuOpen = !newMenuOpen; filterMenuOpen = false"
+          >
+            <Plus class="h-3.5 w-3.5" />
+            New
+          </button>
+          <div
+            v-if="newMenuOpen"
+            class="absolute right-0 z-30 mt-1.5 w-44 rounded-xl border border-border-subtle bg-surface-elevated p-1 shadow-2xl"
+          >
+            <button
+              type="button"
+              :disabled="!runtimeRunning"
+              class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-zinc-200 hover:bg-zinc-800 disabled:opacity-40"
+              @click="newMenuOpen = false; createModalOpen = true"
+            >
+              <Plus class="h-3.5 w-3.5 text-sky-400" />
+              {{ t("containers", "newContainer") }}
+            </button>
+            <button
+              type="button"
+              class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-zinc-200 hover:bg-zinc-800"
+              @click="newMenuOpen = false; openCreateGroup()"
+            >
+              <FolderPlus class="h-3.5 w-3.5 text-sky-400" />
+              {{ t("containers", "newGroup") }}
+            </button>
+          </div>
         </div>
       </div>
     </header>
@@ -591,24 +650,8 @@ const groupedStacks = computed<RenderedGroup[]>(() => {
                 </div>
               </div>
 
-              <!-- Actions -->
-              <div class="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  title="Logs & Shell"
-                  class="rounded-md p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
-                  @click="emit('open-drawer', c, 'logs')"
-                >
-                  <Terminal class="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  title="Inspect"
-                  class="rounded-md p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
-                  @click="emit('open-drawer', c, 'inspect')"
-                >
-                  <Info class="h-4 w-4" />
-                </button>
+              <!-- Actions (minimal: Start/Stop + Terminal + More menu) -->
+              <div class="relative flex shrink-0 items-center gap-1">
                 <button
                   v-if="c.state !== 'running'"
                   type="button"
@@ -631,31 +674,54 @@ const groupedStacks = computed<RenderedGroup[]>(() => {
                 </button>
                 <button
                   type="button"
-                  title="Rebuild"
-                  :disabled="pendingAction?.target === c.id"
-                  class="rounded-md p-1.5 text-zinc-400 transition hover:bg-sky-500/15 hover:text-sky-300 disabled:opacity-40"
-                  @click="requestRebuild(c)"
+                  title="Logs & Shell"
+                  class="rounded-md p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                  @click="emit('open-drawer', c, 'logs')"
                 >
-                  <Hammer class="h-4 w-4" />
+                  <Terminal class="h-4 w-4" />
                 </button>
                 <button
                   type="button"
-                  title="Restart"
-                  :disabled="pendingAction?.target === c.id"
-                  class="rounded-md p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-40"
-                  @click="requestSingleAction(c, 'restart')"
+                  title="More actions"
+                  class="rounded-md p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                  @click="openRowMenuId = openRowMenuId === c.id ? null : c.id"
                 >
-                  <RotateCw class="h-4 w-4" />
+                  <MoreHorizontal class="h-4 w-4" />
                 </button>
-                <button
-                  type="button"
-                  title="Remove"
-                  :disabled="pendingAction?.target === c.id"
-                  class="rounded-md p-1.5 text-zinc-400 transition hover:bg-red-500/15 hover:text-red-400 disabled:opacity-40"
-                  @click="requestSingleAction(c, 'remove')"
+
+                <div
+                  v-if="openRowMenuId === c.id"
+                  class="absolute top-full right-0 z-30 mt-1 w-40 rounded-xl border border-border-subtle bg-surface-elevated p-1 shadow-2xl"
                 >
-                  <Trash2 class="h-4 w-4" />
-                </button>
+                  <button
+                    type="button"
+                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800"
+                    @click="openRowMenuId = null; emit('open-drawer', c, 'inspect')"
+                  >
+                    <Info class="h-3.5 w-3.5 text-zinc-400" /> Inspect
+                  </button>
+                  <button
+                    type="button"
+                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800"
+                    @click="openRowMenuId = null; requestRebuild(c)"
+                  >
+                    <Hammer class="h-3.5 w-3.5 text-sky-400" /> Rebuild
+                  </button>
+                  <button
+                    type="button"
+                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800"
+                    @click="openRowMenuId = null; requestSingleAction(c, 'restart')"
+                  >
+                    <RotateCw class="h-3.5 w-3.5 text-amber-400" /> Restart
+                  </button>
+                  <button
+                    type="button"
+                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-red-300 hover:bg-red-500/15"
+                    @click="openRowMenuId = null; requestSingleAction(c, 'remove')"
+                  >
+                    <Trash2 class="h-3.5 w-3.5" /> Remove
+                  </button>
+                </div>
               </div>
             </div>
           </div>

@@ -11,7 +11,7 @@ import (
 )
 
 // Version is the current Drydock version (can be overridden via -ldflags).
-var Version = "1.0.1"
+var Version = "1.0.2"
 
 // DefaultAPIURL is the GitHub Releases API endpoint for Drydock.
 const DefaultAPIURL = "https://api.github.com/repos/gpereira12/drydock/releases/latest"

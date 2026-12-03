@@ -112,11 +112,20 @@ func (e *Engine) streamEventsOnce(ctx context.Context, onChange func(action stri
 		var ev struct {
 			Action string `json:"Action"`
 		}
-		if json.Unmarshal(scanner.Bytes(), &ev) == nil && ev.Action != "" {
+		if json.Unmarshal(scanner.Bytes(), &ev) == nil && isLifecycleAction(ev.Action) {
 			if onChange != nil {
 				onChange(ev.Action)
 			}
 		}
+	}
+}
+
+func isLifecycleAction(action string) bool {
+	switch action {
+	case "create", "start", "stop", "die", "kill", "destroy", "pause", "unpause", "restart", "pull", "delete", "prune":
+		return true
+	default:
+		return false
 	}
 }
 

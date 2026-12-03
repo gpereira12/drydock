@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"os/exec"
 	"strings"
 
@@ -86,13 +87,24 @@ func (b *Bridge) handleWS(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 
-	dockerBin, err := exec.LookPath("docker")
+	dockerBin, err := findDockerBinary()
 	if err != nil {
-		_ = conn.Write(ctx, websocket.MessageText, []byte("\r\n[error] docker CLI not found in PATH\r\n"))
+		_ = conn.Write(ctx, websocket.MessageText, []byte("\r\n[error] docker CLI not found in PATH or /opt/homebrew/bin\r\n"))
 		return
 	}
 
-	cmd := exec.CommandContext(ctx, dockerBin, "exec", "-i", containerID, "sh")
+	ps1 := "\x1b[1;32m➜ \x1b[1;36m\\w\x1b[1;35m$(git rev-parse --abbrev-ref HEAD 2>/dev/null | sed 's/.*/ (&)/')\x1b[1;34m ❯ \x1b[0m"
+	cmd := exec.CommandContext(
+		ctx,
+		dockerBin,
+		"exec",
+		"-i",
+		"-e", "TERM=xterm-256color",
+		"-e", "PS1="+ps1,
+		containerID,
+		"sh", "-i",
+	)
+	cmd.Env = append(os.Environ(), "PATH="+os.Getenv("PATH")+":/opt/homebrew/bin:/usr/local/bin")
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return
@@ -145,4 +157,16 @@ func (b *Bridge) handleWS(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	_ = stdin.Close()
+}
+
+func findDockerBinary() (string, error) {
+	if p, err := exec.LookPath("docker"); err == nil {
+		return p, nil
+	}
+	for _, candidate := range []string{"/opt/homebrew/bin/docker", "/usr/local/bin/docker"} {
+		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+			return candidate, nil
+		}
+	}
+	return "", fmt.Errorf("docker binary not found")
 }

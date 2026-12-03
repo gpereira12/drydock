@@ -97,12 +97,22 @@ async function connectTerminal() {
       background: "#09090b",
       foreground: "#e4e4e7",
       cursor: "#38bdf8",
+      selectionBackground: "#38bdf833",
+      black: "#18181b",
+      red: "#f87171",
+      green: "#4ade80",
+      yellow: "#facc15",
+      blue: "#60a5fa",
+      magenta: "#c084fc",
+      cyan: "#38bdf8",
+      white: "#f4f4f5",
     },
   });
   fitAddon = new FitAddon();
   term.loadAddon(fitAddon);
   term.open(termContainer.value);
   fitAddon.fit();
+  term.focus();
 
   try {
     const sess = await props.getTerminalSession(props.container.id);
