@@ -9,11 +9,8 @@ import {
   Terminal,
   FileText,
   Info,
-  Eye,
-  EyeOff,
-  Copy,
-  Check,
 } from "lucide-vue-next";
+import ContainerInspectTab from "./ContainerInspectTab.vue";
 import type {
   ContainerInspect,
   ContainerSummary,
@@ -39,8 +36,6 @@ const logsContent = ref("");
 const logsLoading = ref(false);
 const inspectData = ref<ContainerInspect | null>(null);
 const inspectLoading = ref(false);
-const revealSecrets = ref(false);
-const copiedKey = ref<string | null>(null);
 
 const termContainer = ref<HTMLElement | null>(null);
 let term: XTerm | null = null;
@@ -140,31 +135,6 @@ async function connectTerminal() {
   } catch (err) {
     term.writeln(`\x1b[31mFailed to connect: ${String(err)}\x1b[0m`);
   }
-}
-
-function isSensitiveEnv(entry: string): boolean {
-  const key = entry.split("=")[0]?.toUpperCase() ?? "";
-  return /(SECRET|PASSWORD|PASS|TOKEN|KEY|AUTH|PRIVATE)/.test(key);
-}
-
-function formatEnvValue(entry: string): { key: string; value: string; masked: boolean } {
-  const idx = entry.indexOf("=");
-  if (idx < 0) return { key: entry, value: "", masked: false };
-  const key = entry.slice(0, idx);
-  const value = entry.slice(idx + 1);
-  const sensitive = isSensitiveEnv(entry);
-  if (sensitive && !revealSecrets.value) {
-    return { key, value: "••••••••••••", masked: true };
-  }
-  return { key, value, masked: false };
-}
-
-async function copyEnv(entry: string) {
-  await navigator.clipboard.writeText(entry);
-  copiedKey.value = entry;
-  setTimeout(() => {
-    copiedKey.value = null;
-  }, 1500);
 }
 
 watch(
@@ -279,87 +249,12 @@ onUnmounted(() => {
       </div>
 
       <!-- INSPECT TAB -->
-      <div v-else class="flex-1 space-y-5 overflow-y-auto p-5">
-        <div v-if="inspectLoading" class="text-xs text-zinc-500">Loading inspection data...</div>
-        <template v-else-if="inspectData">
-          <!-- Networks -->
-          <section class="rounded-xl border border-border-subtle bg-surface-elevated p-4">
-            <h3 class="text-xs font-semibold text-zinc-200">Networks</h3>
-            <div v-if="!inspectData.networks?.length" class="mt-2 text-xs text-zinc-500">No networks attached.</div>
-            <div v-else class="mt-2.5 space-y-2">
-              <div
-                v-for="net in inspectData.networks"
-                :key="net.name"
-                class="flex items-center justify-between rounded-lg border border-border-subtle bg-surface px-3 py-2 font-mono text-xs"
-              >
-                <span class="text-zinc-200">{{ net.name }}</span>
-                <span class="text-sky-300">{{ net.ipAddress || "no IP" }}</span>
-              </div>
-            </div>
-          </section>
-
-          <!-- Mounts -->
-          <section class="rounded-xl border border-border-subtle bg-surface-elevated p-4">
-            <h3 class="text-xs font-semibold text-zinc-200">Mounts &amp; Volumes</h3>
-            <div v-if="!inspectData.mounts?.length" class="mt-2 text-xs text-zinc-500">No mounts configured.</div>
-            <div v-else class="mt-2.5 space-y-2">
-              <div
-                v-for="(m, idx) in inspectData.mounts"
-                :key="idx"
-                class="rounded-lg border border-border-subtle bg-surface px-3 py-2 font-mono text-[11px]"
-              >
-                <div class="truncate text-zinc-400">{{ m.source }}</div>
-                <div class="mt-0.5 flex items-center justify-between text-zinc-200">
-                  <span class="truncate">→ {{ m.destination }}</span>
-                  <span class="ml-2 rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-400">
-                    {{ m.rw ? "rw" : "ro" }}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- Environment Variables -->
-          <section class="rounded-xl border border-border-subtle bg-surface-elevated p-4">
-            <div class="flex items-center justify-between">
-              <h3 class="text-xs font-semibold text-zinc-200">
-                Environment Variables ({{ inspectData.env?.length ?? 0 }})
-              </h3>
-              <button
-                type="button"
-                class="flex items-center gap-1.5 rounded-md border border-border-subtle px-2 py-1 text-[11px] text-zinc-300 hover:bg-zinc-800"
-                @click="revealSecrets = !revealSecrets"
-              >
-                <EyeOff v-if="revealSecrets" class="h-3 w-3" />
-                <Eye v-else class="h-3 w-3" />
-                {{ revealSecrets ? "Mask Secrets" : "Reveal Secrets" }}
-              </button>
-            </div>
-            <div class="mt-2.5 divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
-              <div
-                v-for="entry in inspectData.env"
-                :key="entry"
-                class="flex items-center justify-between gap-2 px-3 py-2 font-mono text-[11px]"
-              >
-                <div class="min-w-0 truncate">
-                  <span class="text-sky-300">{{ formatEnvValue(entry).key }}</span>
-                  <span class="text-zinc-600">=</span>
-                  <span class="text-zinc-300">{{ formatEnvValue(entry).value }}</span>
-                </div>
-                <button
-                  type="button"
-                  title="Copy"
-                  class="shrink-0 rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200"
-                  @click="copyEnv(entry)"
-                >
-                  <Check v-if="copiedKey === entry" class="h-3 w-3 text-emerald-400" />
-                  <Copy v-else class="h-3 w-3" />
-                </button>
-              </div>
-            </div>
-          </section>
-        </template>
-      </div>
+      <ContainerInspectTab
+        v-else
+        :container="container"
+        :inspect-data="inspectData"
+        :loading="inspectLoading"
+      />
     </div>
   </div>
 </template>

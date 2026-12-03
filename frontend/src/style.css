@@ -14,6 +14,62 @@
   --color-status-warning: #f59e0b;
 }
 
+/* Light theme surface & text token overrides */
+html.light {
+  --color-surface: #f8fafc;
+  --color-surface-elevated: #ffffff;
+  --color-surface-panel: #f1f5f9;
+  --color-border-subtle: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+  color-scheme: light;
+}
+
+html.light body,
+html.light .text-zinc-100 {
+  color: #0f172a;
+}
+html.light .text-zinc-200 {
+  color: #1e293b;
+}
+html.light .text-zinc-300 {
+  color: #334155;
+}
+html.light .text-zinc-400 {
+  color: #475569;
+}
+html.light .text-zinc-500 {
+  color: #64748b;
+}
+html.light .bg-zinc-900,
+html.light .bg-zinc-900\/60,
+html.light .bg-zinc-900\/90 {
+  background-color: #f1f5f9;
+}
+html.light .bg-zinc-800,
+html.light .bg-zinc-800\/80,
+html.light .bg-zinc-800\/90 {
+  background-color: #e2e8f0;
+}
+html.light .hover\:bg-zinc-800:hover,
+html.light .hover\:bg-zinc-800\/40:hover,
+html.light .hover\:bg-zinc-900\/60:hover {
+  background-color: #e2e8f0;
+}
+html.light .ring-zinc-700,
+html.light .ring-zinc-700\/80 {
+  --tw-ring-color: #cbd5e1;
+}
+html.light .text-sky-200,
+html.light .text-sky-300 {
+  color: #0369a1;
+}
+html.light .text-emerald-300 {
+  color: #15803d;
+}
+html.light .text-red-300 {
+  color: #b91c1c;
+}
+
 @layer base {
   html,
   body,
@@ -32,10 +88,10 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #27272a;
+    background: var(--color-border-subtle);
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #3f3f46;
+    background: var(--color-border-strong);
   }
 }

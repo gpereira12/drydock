@@ -11,9 +11,16 @@ import {
   Check,
   ArrowUpCircle,
   Settings,
+  Monitor,
+  Sun,
+  Moon,
+  Download,
+  Upload,
 } from "lucide-vue-next";
+import * as DrydockService from "../../bindings/drydock/internal/services/drydockservice.js";
 import DrydockLogo from "./DrydockLogo.vue";
 import { useI18n, type Locale } from "../composables/useI18n";
+import { useTheme, type ThemeMode } from "../composables/useTheme";
 import type { ActiveTab } from "../composables/useDrydock";
 import type {
   DockerContextInfo,
@@ -35,8 +42,15 @@ const props = defineProps<{
 }>();
 
 const { locale, setLocale, t } = useI18n();
+const { themeMode, setTheme } = useTheme();
 const copiedMcp = ref(false);
 const settingsOpen = ref(false);
+
+const themes: { id: ThemeMode; label: string; icon: typeof Monitor }[] = [
+  { id: "system", label: "System", icon: Monitor },
+  { id: "light", label: "Light", icon: Sun },
+  { id: "dark", label: "Dark", icon: Moon },
+];
 
 const locales: { id: Locale; label: string }[] = [
   { id: "en", label: "EN" },
@@ -51,6 +65,21 @@ async function copyMcpConfig() {
   setTimeout(() => {
     copiedMcp.value = false;
   }, 2000);
+}
+
+async function handleExportConfig() {
+  await DrydockService.ExportConfig(themeMode.value, locale.value);
+}
+
+async function handleImportConfig() {
+  const bundle = await DrydockService.ImportConfig();
+  if (bundle?.theme === "system" || bundle?.theme === "light" || bundle?.theme === "dark") {
+    setTheme(bundle.theme);
+  }
+  if (bundle?.locale === "en" || bundle?.locale === "pt-BR" || bundle?.locale === "es") {
+    setLocale(bundle.locale);
+  }
+  emit("refresh");
 }
 
 const emit = defineEmits<{
@@ -160,6 +189,29 @@ const navItems: {
       >
         <div>
           <div class="mb-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+            Theme
+          </div>
+          <div class="flex rounded-lg border border-border-subtle bg-surface p-0.5 text-[11px]">
+            <button
+              v-for="th in themes"
+              :key="th.id"
+              type="button"
+              :title="th.label"
+              class="flex flex-1 items-center justify-center rounded-md py-1.5 transition"
+              :class="
+                themeMode === th.id
+                  ? 'bg-sky-500/20 text-sky-300'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              "
+              @click="setTheme(th.id)"
+            >
+              <component :is="th.icon" class="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="mb-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
             Language
           </div>
           <div class="flex rounded-lg border border-border-subtle bg-surface p-0.5 text-[11px]">
@@ -206,6 +258,23 @@ const navItems: {
             {{ copiedMcp ? t("nav", "mcpCopied") : t("nav", "copyMcp") }}
           </span>
         </button>
+
+        <div class="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            class="flex items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-2 py-1.5 text-[11px] text-zinc-300 hover:bg-zinc-800"
+            @click="handleExportConfig"
+          >
+            <Download class="h-3 w-3 text-sky-400" /> Export
+          </button>
+          <button
+            type="button"
+            class="flex items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-2 py-1.5 text-[11px] text-zinc-300 hover:bg-zinc-800"
+            @click="handleImportConfig"
+          >
+            <Upload class="h-3 w-3 text-emerald-400" /> Import
+          </button>
+        </div>
 
         <button
           type="button"
