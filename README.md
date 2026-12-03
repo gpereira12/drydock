@@ -162,28 +162,6 @@ Add it to **Cursor**, **Antigravity**, or **Claude Desktop**:
 
 ---
 
-## Roadmap
-
-### Shipped (`v0.4.0`)
-- [x] Auto-discovery & live switcher for Colima, Docker Contexts, Linux, and Windows sockets
-- [x] Containers grouped by Docker Compose stack, Image namespace, or Custom User Groups (`Start`/`Stop`/`Restart` individual & batch)
-- [x] Create Container modal with Smart Pull (auto-pulls missing images)
-- [x] Live CPU & RAM stats per container
-- [x] Container Drawer: real-time **Logs**, embedded **Terminal** (`xterm.js`), and **Inspect** (Env Vars with secret masking, Mounts, Networks)
-- [x] Visual Dockerfile & Docker Compose **Builds** runner with live BuildKit output and cancellation
-- [x] Storage & Maintenance: `/system/df` breakdown, selective **Prune** (including Build Cache), and individual Image & Volume removal
-- [x] Command Palette (`Cmd+K` / `Ctrl+K`) & native System Tray
-- [x] Built-in MCP Server (`drydock mcp`) with 9 tools, `--read-only` mode, and 1-click Copy MCP Config
-
-### Next (`v1.0+`)
-- [ ] Guided 1-click Runtime Onboarding Wizard (auto-setup Colima on macOS, WSL2 Docker on Windows, or native Linux daemon)
-- [ ] Remote Docker hosts over SSH (`ssh://`)
-- [ ] Podman socket support
-- [ ] Network topology & port-conflict detector
-- [ ] Per-group MCP security policies
-
----
-
 ## License
 
 Licensed under the [Apache License 2.0](LICENSE).
