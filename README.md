@@ -1,7 +1,19 @@
 <div align="center">
-  <img src="docs/brand/drydock-icon.png" alt="Drydock Icon" width="96" height="96" />
-  <h1>Drydock</h1>
-  <p><strong>Lightweight container control, minus the bloat.</strong></p>
+  <h1>
+    <img src="docs/brand/drydock-icon.png" alt="Drydock Icon" width="48" height="48" align="absmiddle" />
+    &nbsp;Drydock
+  </h1>
+  <h3>Lightweight container control, minus the bloat.</h3>
+  <p>
+    <img src="docs/brand/drydock-hero-banner.png" alt="Drydock — Lightweight Desktop Client for Docker, Colima &amp; Podman" width="100%" />
+  </p>
+  <p>
+    <strong>Links:</strong>
+    <a href="docs/COMPARISON.md">Why Drydock?</a> •
+    <a href="docs/ARCHITECTURE.md">Architecture</a> •
+    <a href="docs/BRAND.md">Brand Guidelines</a> •
+    <a href="https://github.com/gpereira12/drydock/releases">Releases</a>
+  </p>
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-38BDF8.svg?style=flat-square" alt="Apache 2.0 License" /></a>
     <img src="https://img.shields.io/badge/Wails-v3-0284C7.svg?style=flat-square" alt="Wails v3" />
@@ -9,16 +21,11 @@
     <img src="https://img.shields.io/badge/Tailwind_CSS-v4-38BDF8.svg?style=flat-square" alt="Tailwind CSS v4" />
     <a href="https://buymeacoffee.com/gpereira12"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?style=flat-square&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me a Coffee" /></a>
   </p>
-  <p>
-    <a href="docs/COMPARISON.md">Why Drydock? (Comparison)</a> •
-    <a href="docs/ARCHITECTURE.md">Architecture &amp; Decisions</a> •
-    <a href="docs/BRAND.md">Brand Guidelines</a>
-  </p>
 </div>
 
-**An open-source, cross-platform desktop client for Docker & Colima — built with Wails v3 (Go), Vue 3, and Tailwind CSS v4.**
+**An open-source, cross-platform desktop client for Docker, Colima & Podman — built with Wails v3 (Go), Vue 3, and Tailwind CSS v4.**
 
-Drydock gives you a fast, enterprise-grade visual interface (~45–75 MB RAM) over your existing container runtime (**Colima** on macOS, **Docker Engine** on Linux, or **WSL2 / Named Pipe** on Windows) — with custom container groups, live CPU/RAM telemetry, embedded `xterm.js` terminal, Dockerfile/Compose builds, selective Build Cache prune, and a built-in **MCP server** for AI agents.
+Drydock gives you a fast, lightweight visual interface (~45–75 MB RAM) over your existing container runtime (**Colima** on macOS, **Docker Engine / Podman** on Linux, **WSL2 / Named Pipe** on Windows, and **`ssh://` remote hosts**) — with custom container groups, a 2D connectivity map, live CPU/RAM telemetry, live log filtering, embedded `xterm.js` PTY terminal, Dockerfile/Compose builds, selective Build Cache prune, and a built-in **MCP server** with per-group security policies.
 
 > Curious how Drydock compares to **Docker Desktop**, **OrbStack**, and **Colima CLI**? See **[docs/COMPARISON.md](docs/COMPARISON.md)**.
 
