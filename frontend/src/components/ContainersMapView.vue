@@ -191,6 +191,8 @@ const layout = computed(() => {
   };
 });
 
+const isHighDensityMap = computed(() => layout.value.edges.length > 60);
+
 function isEdgeHighlighted(edge: { sourceId: string; targetId: string }): boolean {
   if (!hoveredId.value) return false;
   return edge.sourceId === hoveredId.value || edge.targetId === hoveredId.value;
@@ -280,7 +282,13 @@ function isEdgeHighlighted(edge: { sourceId: string; targetId: string }): boolea
             :stroke-opacity="
               hoveredId && !isEdgeHighlighted(edge) ? 0.2 : edge.active ? 0.85 : 0.45
             "
-            :class="edge.active ? 'dd-flow-edge' : ''"
+            :class="
+              edge.active
+                ? !isHighDensityMap || isEdgeHighlighted(edge)
+                  ? 'dd-flow-edge'
+                  : 'dd-static-dash'
+                : ''
+            "
           />
           <g v-if="edge.label">
             <rect
@@ -479,6 +487,10 @@ function isEdgeHighlighted(edge: { sourceId: string; targetId: string }): boolea
 .dd-flow-edge {
   stroke-dasharray: 6 6;
   animation: dd-dash 1.2s linear infinite;
+}
+
+.dd-static-dash {
+  stroke-dasharray: 6 6;
 }
 
 @keyframes dd-dash {

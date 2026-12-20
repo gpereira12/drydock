@@ -1,4 +1,4 @@
-import { ref, onMounted, onUnmounted } from "vue";
+import { ref, shallowRef, watch, onMounted, onUnmounted } from "vue";
 import { Events } from "@wailsio/runtime";
 import * as DrydockService from "../../bindings/drydock/internal/services/drydockservice.js";
 import type {
@@ -39,17 +39,28 @@ const actionVerbMap: Record<ContainerActionType, string> = {
   remove: "Removing...",
 };
 
+const MAX_BUILD_LOG_LINES = 2000;
+
+function computeContainersFingerprint(list: ContainerSummary[]): string {
+  return list
+    .map(
+      (c) =>
+        `${c.id}|${c.name}|${c.state}|${c.status}|${c.health}|${c.image}|${(c.ports ?? []).join(",")}|${(c.networks ?? []).join(",")}`
+    )
+    .join("\n");
+}
+
 export function useDrydock() {
   const activeTab = ref<ActiveTab>("containers");
   const runtime = ref<RuntimeStatus | null>(null);
   const contexts = ref<DockerContextInfo[]>([]);
-  const containers = ref<ContainerSummary[]>([]);
-  const containerStats = ref<Record<string, ContainerStats>>({});
-  const images = ref<ImageSummary[]>([]);
-  const volumes = ref<VolumeSummary[]>([]);
+  const containers = shallowRef<ContainerSummary[]>([]);
+  const containerStats = shallowRef<Record<string, ContainerStats>>({});
+  const images = shallowRef<ImageSummary[]>([]);
+  const volumes = shallowRef<VolumeSummary[]>([]);
   const customGroups = ref<ContainerGroup[]>([]);
-  const builds = ref<BuildRecord[]>([]);
-  const liveBuildLogs = ref<Record<string, string>>({});
+  const builds = shallowRef<BuildRecord[]>([]);
+  const liveBuildLogs = shallowRef<Record<string, string>>({});
   const diskUsage = ref<DiskUsage | null>(null);
   const loading = ref(false);
   const refreshing = ref(false);
@@ -60,7 +71,40 @@ export function useDrydock() {
   const updateInfo = ref<UpdateInfo | null>(null);
 
   let timer: ReturnType<typeof setInterval> | null = null;
+  let lastContainersFingerprint = "";
+  let logFlushRafId: number | null = null;
+  const pendingLogBuffers = new Map<string, string[]>();
   const unsubs: (() => void)[] = [];
+
+  function flushPendingBuildLogs() {
+    logFlushRafId = null;
+    if (pendingLogBuffers.size === 0) return;
+
+    const nextLogs = { ...liveBuildLogs.value };
+    for (const [buildId, lines] of pendingLogBuffers.entries()) {
+      const existing = nextLogs[buildId] ? nextLogs[buildId].split("\n") : [];
+      if (existing.length > 0 && existing[existing.length - 1] === "") {
+        existing.pop();
+      }
+      const merged = existing.concat(lines);
+      const bounded =
+        merged.length > MAX_BUILD_LOG_LINES
+          ? merged.slice(merged.length - MAX_BUILD_LOG_LINES)
+          : merged;
+      nextLogs[buildId] = bounded.join("\n") + "\n";
+    }
+    pendingLogBuffers.clear();
+    liveBuildLogs.value = nextLogs;
+  }
+
+  function scheduleBuildLogFlush() {
+    if (logFlushRafId !== null) return;
+    if (typeof requestAnimationFrame === "function") {
+      logFlushRafId = requestAnimationFrame(flushPendingBuildLogs);
+    } else {
+      flushPendingBuildLogs();
+    }
+  }
 
   async function refreshAll() {
     if (typeof window !== "undefined" && window.location.search.includes("demo=1")) {
@@ -131,16 +175,78 @@ export function useDrydock() {
           DrydockService.ListImages().catch(() => []),
           DrydockService.ListVolumes().catch(() => []),
         ]);
-        containers.value = list ?? [];
+        const nextContainers = list ?? [];
+        const nextFingerprint = computeContainersFingerprint(nextContainers);
+        if (nextFingerprint !== lastContainersFingerprint) {
+          lastContainersFingerprint = nextFingerprint;
+          containers.value = nextContainers;
+        }
         diskUsage.value = df;
         containerStats.value = (stats ?? {}) as Record<string, ContainerStats>;
         images.value = imgs ?? [];
         volumes.value = vols ?? [];
       } else {
-        containers.value = [];
+        if (containers.value.length > 0) {
+          containers.value = [];
+        }
+        lastContainersFingerprint = "";
         containerStats.value = {};
         images.value = [];
         volumes.value = [];
+      }
+    } catch (err) {
+      errorMessage.value = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function refreshBackgroundTick() {
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+      return;
+    }
+    if (typeof window !== "undefined" && window.location.search.includes("demo=1")) {
+      return;
+    }
+
+    try {
+      const rt = await DrydockService.GetRuntimeStatus();
+      runtime.value = rt;
+      if (!rt.running) {
+        if (containers.value.length > 0) {
+          containers.value = [];
+        }
+        lastContainersFingerprint = "";
+        containerStats.value = {};
+        images.value = [];
+        volumes.value = [];
+        return;
+      }
+
+      if (activeTab.value === "containers") {
+        const [list, stats, groups] = await Promise.all([
+          DrydockService.ListContainers(),
+          DrydockService.GetContainersStats().catch(() => ({})),
+          DrydockService.ListCustomGroups(),
+        ]);
+        const nextContainers = list ?? [];
+        const nextFingerprint = computeContainersFingerprint(nextContainers);
+        if (nextFingerprint !== lastContainersFingerprint) {
+          lastContainersFingerprint = nextFingerprint;
+          containers.value = nextContainers;
+        }
+        containerStats.value = (stats ?? {}) as Record<string, ContainerStats>;
+        customGroups.value = groups ?? [];
+      } else if (activeTab.value === "storage") {
+        const [df, imgs, vols] = await Promise.all([
+          DrydockService.GetDiskUsage(),
+          DrydockService.ListImages().catch(() => []),
+          DrydockService.ListVolumes().catch(() => []),
+        ]);
+        diskUsage.value = df;
+        images.value = imgs ?? [];
+        volumes.value = vols ?? [];
+      } else if (activeTab.value === "builds") {
+        const buildList = await DrydockService.ListBuilds();
+        builds.value = buildList ?? [];
       }
     } catch (err) {
       errorMessage.value = err instanceof Error ? err.message : String(err);
@@ -269,10 +375,11 @@ export function useDrydock() {
     errorMessage.value = null;
     try {
       const rec = await DrydockService.StartBuild(req);
+      pendingLogBuffers.delete(rec.id);
       liveBuildLogs.value = { ...liveBuildLogs.value, [rec.id]: "" };
       const existingIdx = builds.value.findIndex((b) => b.id === rec.id);
       if (existingIdx >= 0) {
-        builds.value[existingIdx] = rec;
+        builds.value = builds.value.map((b, i) => (i === existingIdx ? rec : b));
       } else {
         builds.value = [rec, ...builds.value];
       }
@@ -440,18 +547,20 @@ export function useDrydock() {
       Events.On("build:log", (event: { data: BuildLogEvent }) => {
         const payload = event.data;
         if (!payload?.buildId) return;
-        const prev = liveBuildLogs.value[payload.buildId] ?? "";
-        liveBuildLogs.value = {
-          ...liveBuildLogs.value,
-          [payload.buildId]: prev + payload.line + "\n",
-        };
+        const queue = pendingLogBuffers.get(payload.buildId);
+        if (queue) {
+          queue.push(payload.line);
+        } else {
+          pendingLogBuffers.set(payload.buildId, [payload.line]);
+        }
+        scheduleBuildLogFlush();
       }),
       Events.On("build:status", (event: { data: BuildRecord }) => {
         const rec = event.data;
         if (!rec?.id) return;
         const idx = builds.value.findIndex((b) => b.id === rec.id);
         if (idx >= 0) {
-          builds.value[idx] = rec;
+          builds.value = builds.value.map((b, i) => (i === idx ? rec : b));
         } else {
           builds.value = [rec, ...builds.value];
         }
@@ -465,13 +574,35 @@ export function useDrydock() {
         }
       })
     );
+
+    if (typeof document !== "undefined") {
+      const onVisibilityChange = () => {
+        if (document.visibilityState === "visible") {
+          void refreshBackgroundTick();
+        }
+      };
+      document.addEventListener("visibilitychange", onVisibilityChange);
+      unsubs.push(() => {
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+      });
+    }
+
     timer = setInterval(() => {
-      void refreshAll();
+      void refreshBackgroundTick();
     }, 5000);
+  });
+
+  watch(activeTab, () => {
+    void refreshBackgroundTick();
   });
 
   onUnmounted(() => {
     if (timer) clearInterval(timer);
+    if (logFlushRafId !== null && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(logFlushRafId);
+      logFlushRafId = null;
+    }
+    pendingLogBuffers.clear();
     unsubs.forEach((off) => off());
   });
 

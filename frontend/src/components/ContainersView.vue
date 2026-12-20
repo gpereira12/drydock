@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, reactive, ref } from "vue";
+import { computed, defineAsyncComponent, reactive, ref, watch } from "vue";
 import {
   Play,
   Square,
@@ -75,6 +75,34 @@ const viewMode = ref<"list" | "map">("list");
 const stateFilter = ref<"all" | "running" | "stopped">("all");
 const groupMode = ref<GroupMode>("stack");
 const collapsedGroups = reactive<Record<string, boolean>>({});
+
+const DEFAULT_GROUP_RENDER_CAP = 60;
+const groupRenderLimits = reactive<Record<string, number>>({});
+
+watch([search, stateFilter, groupMode], () => {
+  for (const key of Object.keys(groupRenderLimits)) {
+    delete groupRenderLimits[key];
+  }
+});
+
+function visibleGroupItems(group: { name: string; items: ContainerSummary[] }): ContainerSummary[] {
+  const limit = groupRenderLimits[group.name] ?? DEFAULT_GROUP_RENDER_CAP;
+  return group.items.length > limit ? group.items.slice(0, limit) : group.items;
+}
+
+function hiddenGroupCount(group: { name: string; items: ContainerSummary[] }): number {
+  const limit = groupRenderLimits[group.name] ?? DEFAULT_GROUP_RENDER_CAP;
+  return Math.max(0, group.items.length - limit);
+}
+
+function expandGroupLimit(groupName: string, total: number, step = 100) {
+  const current = groupRenderLimits[groupName] ?? DEFAULT_GROUP_RENDER_CAP;
+  groupRenderLimits[groupName] = Math.min(total, current + step);
+}
+
+function showAllInGroup(groupName: string, total: number) {
+  groupRenderLimits[groupName] = total;
+}
 
 const groupModalOpen = ref(false);
 const editingGroup = ref<ContainerGroup | null>(null);
@@ -624,9 +652,21 @@ const groupedStacks = computed<RenderedGroup[]>(() => {
 
           <div v-show="!collapsedGroups[group.name]" class="divide-y divide-border-subtle">
             <div
-              v-for="c in group.items"
+              v-for="c in visibleGroupItems(group)"
               :key="c.id"
+              v-memo="[
+                c.state,
+                c.status,
+                c.health,
+                c.name,
+                c.image,
+                props.containerStats[c.id]?.cpuPercent,
+                props.containerStats[c.id]?.memoryUsage,
+                openRowMenuId === c.id,
+                props.pendingAction?.target === c.id,
+              ]"
               class="flex items-center justify-between gap-4 px-4 py-3 transition last:rounded-b-xl hover:bg-zinc-900/60"
+              :class="openRowMenuId === c.id ? 'relative z-20' : 'dd-container-row'"
             >
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-2.5">
@@ -770,6 +810,30 @@ const groupedStacks = computed<RenderedGroup[]>(() => {
                 </div>
               </div>
             </div>
+            <div
+              v-if="hiddenGroupCount(group) > 0"
+              class="flex items-center justify-between gap-3 rounded-b-xl bg-zinc-950/50 px-4 py-2.5 text-xs text-zinc-400"
+            >
+              <span>
+                Showing {{ visibleGroupItems(group).length }} of {{ group.items.length }} containers
+              </span>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  class="rounded-md border border-border-subtle bg-zinc-900 px-2.5 py-1 font-medium text-zinc-200 transition hover:bg-zinc-800"
+                  @click="expandGroupLimit(group.name, group.items.length)"
+                >
+                  Show +{{ Math.min(100, hiddenGroupCount(group)) }}
+                </button>
+                <button
+                  type="button"
+                  class="rounded-md border border-border-subtle bg-zinc-900 px-2.5 py-1 font-medium text-zinc-300 transition hover:bg-zinc-800"
+                  @click="showAllInGroup(group.name, group.items.length)"
+                >
+                  Show all ({{ hiddenGroupCount(group) }} remaining)
+                </button>
+              </div>
+            </div>
           </div>
         </section>
       </div>
@@ -806,3 +870,10 @@ const groupedStacks = computed<RenderedGroup[]>(() => {
     />
   </div>
 </template>
+
+<style scoped>
+.dd-container-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 58px;
+}
+</style>
