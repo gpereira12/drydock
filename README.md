@@ -19,7 +19,7 @@
     <img src="https://img.shields.io/badge/Wails-v3-0284C7.svg?style=flat-square" alt="Wails v3" />
     <img src="https://img.shields.io/badge/Vue-3-42b883.svg?style=flat-square" alt="Vue 3" />
     <img src="https://img.shields.io/badge/Tailwind_CSS-v4-38BDF8.svg?style=flat-square" alt="Tailwind CSS v4" />
-    <a href="https://buymeacoffee.com/gpereira12"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?style=flat-square&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me a Coffee" /></a>
+    <a href="https://github.com/sponsors/gpereira12"><img src="https://img.shields.io/badge/Sponsor-EA4AAA?style=flat-square&logo=github-sponsors&logoColor=white" alt="Sponsor on GitHub" /></a>
   </p>
 </div>
 
@@ -173,10 +173,10 @@ Add it to **Cursor**, **Antigravity**, or **Claude Desktop**:
 ## Support Drydock
 
 Drydock is **100% free and open-source** (Apache 2.0) with no telemetry or paid tiers.
-If Drydock saves you RAM and time every day, consider buying me a coffee — donations directly help fund an **Apple Developer membership (\$99/yr)** so future macOS releases can be officially notarized without Gatekeeper warnings:
+If Drydock saves you RAM and time every day, consider sponsoring the project on GitHub — donations directly help fund an **Apple Developer membership (\$99/yr)** so future macOS releases can be officially notarized without Gatekeeper warnings:
 
-<a href="https://buymeacoffee.com/gpereira12">
-  <img src="https://img.shields.io/badge/Buy_Me_a_Coffee-Support_Drydock-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me a Coffee" />
+<a href="https://github.com/sponsors/gpereira12">
+  <img src="https://img.shields.io/badge/Sponsor_on_GitHub-Support_Drydock-EA4AAA?style=for-the-badge&logo=github-sponsors&logoColor=white" alt="Sponsor Drydock on GitHub" />
 </a>
 
 ---
