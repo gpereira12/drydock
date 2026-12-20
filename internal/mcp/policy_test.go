@@ -5,26 +5,33 @@ import (
 	"testing"
 )
 
+func TestNormalizePolicy(t *testing.T) {
+	cases := map[string]string{
+		"":           PolicyReadWrite,
+		"read-write": PolicyReadWrite,
+		" READ-ONLY": PolicyReadOnly,
+		"Deny":       PolicyDeny,
+		"unknown":    PolicyReadWrite,
+	}
+	for raw, want := range cases {
+		if got := NormalizePolicy(raw); got != want {
+			t.Fatalf("NormalizePolicy(%q) = %q, want %q", raw, got, want)
+		}
+	}
+}
+
 func TestMCPGroupPolicy_SecurityPrecedence(t *testing.T) {
-	prodDB := domain.ContainerSummary{
-		ID:    "c-db",
-		Name:  "prod-postgres",
-		Image: "postgres:16-alpine",
-	}
-	devAPI := domain.ContainerSummary{
-		ID:    "c-api",
-		Name:  "dev-api",
-		Image: "acme/api:latest",
-	}
+	prodDB := domain.ContainerSummary{ID: "c-db", Name: "prod-postgres", Image: "postgres:16-alpine"}
+	devAPI := domain.ContainerSummary{ID: "c-api", Name: "dev-api", Image: "acme/api:latest"}
+	freeApp := domain.ContainerSummary{ID: "c-free", Name: "sandbox", Image: "alpine"}
 
 	grps := []domain.ContainerGroup{
 		{ID: "g1", Name: "All", MatchPatterns: []string{"prod", "dev"}, MCPPolicy: PolicyReadWrite},
 		{ID: "g2", Name: "Production DBs", MatchPatterns: []string{"postgres"}, MCPPolicy: PolicyDeny},
 		{ID: "g3", Name: "Dev ReadOnly", MatchPatterns: []string{"dev-api"}, MCPPolicy: PolicyReadOnly},
+		{ID: "g4", Name: "AlsoReadWrite", MatchPatterns: []string{"postgres", "dev-api"}, MCPPolicy: PolicyReadWrite},
 	}
 
-	// prodDB matches both "All" (read-write) and "Production DBs" (deny).
-	// Precedence MUST be deny > read-only > read-write.
 	if err := CheckContainerRead(prodDB, grps); err == nil {
 		t.Fatal("SECURITY FAILURE: deny policy did not block read on prod-postgres")
 	}
@@ -32,8 +39,6 @@ func TestMCPGroupPolicy_SecurityPrecedence(t *testing.T) {
 		t.Fatal("SECURITY FAILURE: deny policy did not block write on prod-postgres")
 	}
 
-	// devAPI matches "All" (read-write) and "Dev ReadOnly" (read-only).
-	// Read must be allowed, write must be blocked.
 	if err := CheckContainerRead(devAPI, grps); err != nil {
 		t.Fatalf("expected read allowed on read-only group, got: %v", err)
 	}
@@ -41,7 +46,10 @@ func TestMCPGroupPolicy_SecurityPrecedence(t *testing.T) {
 		t.Fatal("SECURITY FAILURE: read-only policy did not block write on dev-api")
 	}
 
-	// Group-level write checks
+	if err := CheckContainerWrite(freeApp, grps); err != nil {
+		t.Fatalf("expected unmatched container writable, got: %v", err)
+	}
+
 	if err := CheckGroupWrite(grps[1]); err == nil {
 		t.Fatal("expected CheckGroupWrite to block deny group")
 	}

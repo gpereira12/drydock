@@ -235,4 +235,10 @@ func TestEngineInspectContainer(t *testing.T) {
 	if info.Name != "api-1" || len(info.Env) != 2 || len(info.Mounts) != 1 || len(info.Networks) != 1 {
 		t.Fatalf("unexpected inspect result: %+v", info)
 	}
+	if info.Env[0] != "NODE_ENV=production" {
+		t.Fatalf("expected non-sensitive env preserved, got %q", info.Env[0])
+	}
+	if info.Env[1] != "API_SECRET="+maskedEnvPlaceholder {
+		t.Fatalf("expected API_SECRET masked by default, got %q", info.Env[1])
+	}
 }
