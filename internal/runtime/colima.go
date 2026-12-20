@@ -13,6 +13,8 @@ type ColimaManager struct {
 	socketPath string
 }
 
+var _ domain.RuntimeManager = (*ColimaManager)(nil)
+
 // NewColimaManager creates a manager bound to the discovered socket path.
 func NewColimaManager(socketPath string) *ColimaManager {
 	return &ColimaManager{socketPath: socketPath}

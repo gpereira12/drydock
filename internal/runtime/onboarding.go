@@ -19,8 +19,12 @@ func CheckOnboarding() domain.OnboardingStatus {
 		HasPodman:    findBin("podman") != "",
 		HasHomebrew:  findBin("brew") != "",
 	}
+	return buildOnboardingStatus(runtime.GOOS, st)
+}
 
-	switch runtime.GOOS {
+func buildOnboardingStatus(goos string, st domain.OnboardingStatus) domain.OnboardingStatus {
+	st.OS = goos
+	switch goos {
 	case "darwin":
 		if st.HasColima {
 			st.RecommendedCmd = "colima start"
@@ -40,7 +44,6 @@ func CheckOnboarding() domain.OnboardingStatus {
 	case "windows":
 		st.RecommendedCmd = "wsl --install && winget install Docker.DockerDesktop"
 	}
-
 	return st
 }
 
@@ -54,7 +57,7 @@ func RunOneClickSetup(ctx context.Context) (string, error) {
 	if colimaBin == "" {
 		brewBin := findBin("brew")
 		if brewBin == "" {
-			return "", fmt.Errorf("Homebrew not found; install Homebrew first from https://brew.sh")
+			return "", fmt.Errorf("homebrew not found; install Homebrew first from https://brew.sh")
 		}
 		cmd := exec.CommandContext(ctx, brewBin, "install", "colima", "docker")
 		out, err := cmd.CombinedOutput()

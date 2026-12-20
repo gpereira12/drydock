@@ -81,7 +81,7 @@ func (b *Bridge) handleWS(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	defer conn.CloseNow()
+	defer func() { _ = conn.CloseNow() }()
 
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
@@ -98,7 +98,7 @@ func (b *Bridge) handleWS(w http.ResponseWriter, r *http.Request) {
 		_ = conn.Write(ctx, websocket.MessageText, []byte(fmt.Sprintf("\r\n[error] failed to exec: %v\r\n", err)))
 		return
 	}
-	defer sess.rw.Close()
+	defer func() { _ = sess.rw.Close() }()
 
 	go func() {
 		buf := make([]byte, 4096)

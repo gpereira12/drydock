@@ -2,13 +2,10 @@ package docker
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net"
 	"net/url"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -53,23 +50,38 @@ func ValidateSSHHost(raw string) (SSHEndpoint, error) {
 		return SSHEndpoint{}, fmt.Errorf("invalid SSH hostname: %q", host)
 	}
 
-	user := ""
-	if u.User != nil {
-		user = u.User.Username()
-		if user != "" && (strings.HasPrefix(user, "-") || !validSSHUser.MatchString(user)) {
-			return SSHEndpoint{}, fmt.Errorf("invalid SSH username: %q", user)
-		}
+	user, err := validateSSHUser(u.User)
+	if err != nil {
+		return SSHEndpoint{}, err
 	}
-
-	port := u.Port()
-	if port != "" {
-		p, err := strconv.Atoi(port)
-		if err != nil || p < 1 || p > 65535 {
-			return SSHEndpoint{}, fmt.Errorf("invalid SSH port: %q", port)
-		}
+	port, err := validateSSHPort(u.Port())
+	if err != nil {
+		return SSHEndpoint{}, err
 	}
 
 	return SSHEndpoint{Raw: trimmed, User: user, Host: host, Port: port}, nil
+}
+
+func validateSSHUser(u *url.Userinfo) (string, error) {
+	if u == nil {
+		return "", nil
+	}
+	user := u.Username()
+	if user != "" && (strings.HasPrefix(user, "-") || !validSSHUser.MatchString(user)) {
+		return "", fmt.Errorf("invalid SSH username: %q", user)
+	}
+	return user, nil
+}
+
+func validateSSHPort(port string) (string, error) {
+	if port == "" {
+		return "", nil
+	}
+	p, err := strconv.Atoi(port)
+	if err != nil || p < 1 || p > 65535 {
+		return "", fmt.Errorf("invalid SSH port: %q", port)
+	}
+	return port, nil
 }
 
 // SSHTunnelManager maintains a single loopback-only SSH tunnel to a remote Docker socket.
@@ -100,15 +112,7 @@ func (m *SSHTunnelManager) EnsureTunnel(rawHost string) (string, error) {
 		return "", err
 	}
 
-	remoteSock := "/var/run/docker.sock"
-	for _, saved := range ListSavedRemoteHosts() {
-		if saved.Host == ep.Raw && saved.RemoteSocket != "" {
-			if validSock, vErr := ValidateRemoteSocket(saved.RemoteSocket); vErr == nil {
-				remoteSock = validSock
-			}
-			break
-		}
-	}
+	remoteSock := resolveRemoteSocket(ep.Raw)
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -118,18 +122,60 @@ func (m *SSHTunnelManager) EnsureTunnel(rawHost string) (string, error) {
 	}
 	m.closeLocked()
 
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	localAddr, err := allocateLoopbackAddr()
 	if err != nil {
-		return "", fmt.Errorf("failed to allocate loopback port: %w", err)
+		return "", err
 	}
-	localAddr := ln.Addr().String()
-	_ = ln.Close()
 
 	target := ep.Host
 	if ep.User != "" {
 		target = ep.User + "@" + ep.Host
 	}
 
+	args := buildSSHArgs(localAddr, remoteSock, ep.Port, target)
+	ctx, cancel := context.WithCancel(context.Background())
+	cmd := exec.CommandContext(ctx, "ssh", args...)
+	if err := cmd.Start(); err != nil {
+		cancel()
+		return "", fmt.Errorf("failed to start ssh tunnel: %w", err)
+	}
+
+	if waitLoopbackReady(localAddr, 4*time.Second) {
+		m.rawHost = ep.Raw
+		m.local = "tcp://" + localAddr
+		m.cancel = cancel
+		m.cmd = cmd
+		return m.local, nil
+	}
+
+	cancel()
+	_ = cmd.Wait()
+	return "", fmt.Errorf("SSH tunnel to %s timed out (verify SSH key access and remote /var/run/docker.sock)", target)
+}
+
+func resolveRemoteSocket(rawHost string) string {
+	for _, saved := range ListSavedRemoteHosts() {
+		if saved.Host == rawHost && saved.RemoteSocket != "" {
+			if validSock, err := ValidateRemoteSocket(saved.RemoteSocket); err == nil {
+				return validSock
+			}
+			break
+		}
+	}
+	return "/var/run/docker.sock"
+}
+
+func allocateLoopbackAddr() (string, error) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return "", fmt.Errorf("failed to allocate loopback port: %w", err)
+	}
+	addr := ln.Addr().String()
+	_ = ln.Close()
+	return addr, nil
+}
+
+func buildSSHArgs(localAddr, remoteSock, port, target string) []string {
 	args := []string{
 		"-N", "-T",
 		"-o", "BatchMode=yes",
@@ -138,36 +184,23 @@ func (m *SSHTunnelManager) EnsureTunnel(rawHost string) (string, error) {
 		"-o", "StrictHostKeyChecking=accept-new",
 		"-L", localAddr + ":" + remoteSock,
 	}
-	if ep.Port != "" {
-		args = append(args, "-p", ep.Port)
+	if port != "" {
+		args = append(args, "-p", port)
 	}
-	args = append(args, "--", target)
+	return append(args, "--", target)
+}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	cmd := exec.CommandContext(ctx, "ssh", args...)
-	if err := cmd.Start(); err != nil {
-		cancel()
-		return "", fmt.Errorf("failed to start ssh tunnel: %w", err)
-	}
-
-	// Wait briefly for the loopback forwarder to accept connections.
-	deadline := time.Now().Add(4 * time.Second)
+func waitLoopbackReady(addr string, timeout time.Duration) bool {
+	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
-		conn, dialErr := net.DialTimeout("tcp", localAddr, 150*time.Millisecond)
-		if dialErr == nil {
+		conn, err := net.DialTimeout("tcp", addr, 150*time.Millisecond)
+		if err == nil {
 			_ = conn.Close()
-			m.rawHost = ep.Raw
-			m.local = "tcp://" + localAddr
-			m.cancel = cancel
-			m.cmd = cmd
-			return m.local, nil
+			return true
 		}
 		time.Sleep(150 * time.Millisecond)
 	}
-
-	cancel()
-	_ = cmd.Wait()
-	return "", fmt.Errorf("SSH tunnel to %s timed out (verify SSH key access and remote /var/run/docker.sock)", target)
+	return false
 }
 
 // Close terminates any active SSH tunnel.
@@ -188,94 +221,4 @@ func (m *SSHTunnelManager) closeLocked() {
 	}
 	m.rawHost = ""
 	m.local = ""
-}
-
-// SavedRemoteHost represents a persisted SSH remote Docker host.
-type SavedRemoteHost struct {
-	Name         string `json:"name"`
-	Host         string `json:"host"`
-	RemoteSocket string `json:"remoteSocket,omitempty"`
-}
-
-func hostsFilePath() string {
-	dir, err := os.UserConfigDir()
-	if err != nil || dir == "" {
-		home, _ := os.UserHomeDir()
-		dir = filepath.Join(home, ".config")
-	}
-	return filepath.Join(dir, "drydock", "hosts.json")
-}
-
-// ListSavedRemoteHosts reads saved SSH hosts from ~/.config/drydock/hosts.json.
-func ListSavedRemoteHosts() []SavedRemoteHost {
-	data, err := os.ReadFile(hostsFilePath())
-	if err != nil {
-		return nil
-	}
-	var out []SavedRemoteHost
-	if json.Unmarshal(data, &out) != nil {
-		return nil
-	}
-	return out
-}
-
-// SaveRemoteHost validates and persists an SSH remote host with optional remote socket path.
-func SaveRemoteHost(name, rawHost, remoteSocket string) ([]SavedRemoteHost, error) {
-	ep, err := ValidateSSHHost(rawHost)
-	if err != nil {
-		return nil, err
-	}
-	validSock, err := ValidateRemoteSocket(remoteSocket)
-	if err != nil {
-		return nil, err
-	}
-	name = strings.TrimSpace(name)
-	if name == "" {
-		name = ep.Host
-	}
-
-	hosts := ListSavedRemoteHosts()
-	updated := false
-	for i := range hosts {
-		if hosts[i].Host == ep.Raw {
-			hosts[i].Name = name
-			hosts[i].RemoteSocket = validSock
-			updated = true
-			break
-		}
-	}
-	if !updated {
-		hosts = append(hosts, SavedRemoteHost{Name: name, Host: ep.Raw, RemoteSocket: validSock})
-	}
-	if err := writeSavedRemoteHosts(hosts); err != nil {
-		return nil, err
-	}
-	return hosts, nil
-}
-
-// DeleteRemoteHost removes a persisted SSH remote host by URI.
-func DeleteRemoteHost(rawHost string) ([]SavedRemoteHost, error) {
-	hosts := ListSavedRemoteHosts()
-	var next []SavedRemoteHost
-	for _, h := range hosts {
-		if h.Host != rawHost {
-			next = append(next, h)
-		}
-	}
-	if err := writeSavedRemoteHosts(next); err != nil {
-		return nil, err
-	}
-	return next, nil
-}
-
-func writeSavedRemoteHosts(hosts []SavedRemoteHost) error {
-	p := hostsFilePath()
-	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-		return err
-	}
-	data, err := json.MarshalIndent(hosts, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(p, data, 0o600)
 }
