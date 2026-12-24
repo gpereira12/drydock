@@ -16,6 +16,7 @@ import {
   Moon,
   Download,
   Upload,
+  Heart,
 } from "lucide-vue-next";
 import * as DrydockService from "../../bindings/drydock/internal/services/drydockservice.js";
 import DrydockLogo from "./DrydockLogo.vue";
@@ -108,6 +109,11 @@ async function handleImportConfig() {
     setLocale(bundle.locale);
   }
   emit("refresh");
+}
+
+function openSponsors() {
+  settingsOpen.value = false;
+  void DrydockService.OpenURL("https://github.com/sponsors/gpereira12");
 }
 
 const emit = defineEmits<{
@@ -320,6 +326,15 @@ const navItems: {
         >
           <span>{{ t("nav", "commandPalette") }}</span>
           <kbd class="font-mono text-[10px] text-zinc-500">⌘K</kbd>
+        </button>
+
+        <button
+          type="button"
+          class="flex w-full items-center gap-2 rounded-lg border border-pink-500/25 bg-pink-500/10 px-2.5 py-1.5 text-xs font-medium text-pink-300 transition hover:bg-pink-500/20"
+          @click="openSponsors"
+        >
+          <Heart class="h-3.5 w-3.5 text-pink-400" />
+          <span>{{ t("nav", "sponsor") }}</span>
         </button>
       </div>
 

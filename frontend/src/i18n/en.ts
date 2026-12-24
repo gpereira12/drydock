@@ -14,6 +14,7 @@ export const en = {
     stopping: "Stopping...",
     detectingSocket: "Detecting socket...",
     refresh: "Refresh",
+    sponsor: "Sponsor Drydock",
   },
   containers: {
     title: "Containers",

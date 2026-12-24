@@ -16,6 +16,7 @@ export const es: Messages = {
     stopping: "Deteniendo...",
     detectingSocket: "Detectando socket...",
     refresh: "Actualizar",
+    sponsor: "Patrocinar Drydock",
   },
   containers: {
     title: "Contenedores",

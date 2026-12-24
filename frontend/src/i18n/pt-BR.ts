@@ -16,6 +16,7 @@ export const ptBR: Messages = {
     stopping: "Parando...",
     detectingSocket: "Detectando socket...",
     refresh: "Atualizar",
+    sponsor: "Apoiar o Drydock",
   },
   containers: {
     title: "Containers",
