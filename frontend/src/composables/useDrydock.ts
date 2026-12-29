@@ -166,6 +166,30 @@ export function useDrydock() {
       volumes.value = [
         { name: "local-infra_pgdata", driver: "local", mountpoint: "/var/lib/docker/volumes/local-infra_pgdata/_data", createdAt: "2026-11-28" },
       ];
+      extensions.value = [
+        { id: "dockwatch", name: "Dockwatch", description: "Monitor local dev servers, TCP ports, and mobile emulators.", enabled: true },
+        { id: "worktrees", name: "Git Worktrees", description: "Inspect and prune Git worktrees across your Universes.", enabled: true },
+      ];
+      dockwatchSnapshot.value = {
+        processes: [
+          { pid: 48210, name: "vite", port: 5173, command: "vite --port 5173", workingDir: "/Users/dev/projects/acme-web", memoryMb: 142, universe: "acme-platform" },
+          { pid: 48304, name: "node", port: 3000, command: "node dist/server.js", workingDir: "/Users/dev/projects/acme-api", memoryMb: 198, universe: "acme-platform" },
+          { pid: 49112, name: "go", port: 8085, command: "go run ./cmd/worker", workingDir: "/Users/dev/projects/acme-worker", memoryMb: 46, universe: "acme-platform" },
+          { pid: 50219, name: "python3", port: 8000, command: "uvicorn main:app --port 8000", workingDir: "/Users/dev/projects/ml-sandbox", memoryMb: 88, universe: "local-infra" },
+        ],
+        emulators: [
+          { id: "emulator-5554", name: "Pixel 8 Pro (API 35)", platform: "android", status: "running" },
+          { id: "sim-iphone-16-pro", name: "iPhone 16 Pro (iOS 18.2)", platform: "ios", status: "booted" },
+        ],
+        worktrees: [
+          { path: "/Users/dev/projects/acme-api", repoRoot: "/Users/dev/projects/acme-api", branch: "main", commit: "a4f91c2", isMain: true, dirtyCount: 0, universe: "acme-platform" },
+          { path: "/Users/dev/projects/acme-api-feat-oauth", repoRoot: "/Users/dev/projects/acme-api", branch: "feat/oauth2-pkce", commit: "9e2b7d1", isMain: false, dirtyCount: 3, universe: "acme-platform" },
+          { path: "/Users/dev/projects/acme-web-fix-nav", repoRoot: "/Users/dev/projects/acme-web", branch: "fix/sidebar-collapse", commit: "c18d4e0", isMain: false, dirtyCount: 0, universe: "acme-platform" },
+        ],
+      };
+      if (window.location.search.includes("tab=dockwatch")) {
+        activeTab.value = "dockwatch";
+      }
       return;
     }
 
@@ -560,6 +584,7 @@ export function useDrydock() {
   }
 
   async function refreshDockwatch(): Promise<void> {
+    if (typeof window !== "undefined" && window.location.search.includes("demo=1")) return;
     if (!anyDockwatchTabEnabled.value) return;
     dockwatchLoading.value = true;
     try {

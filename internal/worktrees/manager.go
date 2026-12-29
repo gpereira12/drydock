@@ -16,6 +16,9 @@ import (
 type cmdRunner func(ctx context.Context, name string, args ...string) ([]byte, error)
 
 var defaultRunner cmdRunner = func(ctx context.Context, name string, args ...string) ([]byte, error) {
+	if name == "git" {
+		name = findGitBinary()
+	}
 	cmd := exec.CommandContext(ctx, name, args...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -28,6 +31,18 @@ var defaultRunner cmdRunner = func(ctx context.Context, name string, args ...str
 		return stdout.Bytes(), err
 	}
 	return stdout.Bytes(), nil
+}
+
+func findGitBinary() string {
+	if p, err := exec.LookPath("git"); err == nil {
+		return p
+	}
+	for _, candidate := range []string{"/opt/homebrew/bin/git", "/usr/local/bin/git", "/usr/bin/git"} {
+		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+			return candidate
+		}
+	}
+	return "git"
 }
 
 // ListWorktrees scans UniverseScope RootDirs (and immediate child directories when

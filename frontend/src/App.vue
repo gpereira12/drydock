@@ -94,6 +94,26 @@ async function handleCopyMcp() {
   await navigator.clipboard.writeText(json);
 }
 
+async function handleAddWorktreeFolder() {
+  const dir = await pickDirectory();
+  if (!dir) return;
+  const first = customGroups.value[0];
+  if (first) {
+    const nextDirs = Array.from(new Set([...(first.rootDirs ?? []), dir]));
+    await saveGroup({ ...first, rootDirs: nextDirs });
+  } else {
+    await saveGroup({
+      id: "",
+      name: "Workspace",
+      matchPatterns: [],
+      containerNames: [],
+      mcpPolicy: "read-write",
+      rootDirs: [dir],
+    });
+  }
+  await refreshDockwatch();
+}
+
 function onGlobalKeyDown(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
     e.preventDefault();
@@ -190,6 +210,7 @@ const runningCount = computed(
         @kill-process="killLocalProcess"
         @stop-emulator="stopEmulator"
         @remove-worktree="removeWorktree"
+        @add-folder="handleAddWorktreeFolder"
       />
     </main>
 

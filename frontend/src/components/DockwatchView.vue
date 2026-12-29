@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { Activity, ExternalLink, GitBranch, RefreshCw, Smartphone, Square, Trash2 } from "lucide-vue-next";
+import { Activity, ExternalLink, FolderPlus, GitBranch, RefreshCw, Smartphone, Square, Trash2 } from "lucide-vue-next";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import type { DockwatchSnapshot } from "../../bindings/drydock/internal/domain/models.js";
 
@@ -20,6 +20,7 @@ const emit = defineEmits<{
   (e: "kill-process", pid: number): void;
   (e: "stop-emulator", platform: string, id: string): void;
   (e: "remove-worktree", repoRoot: string, path: string): void;
+  (e: "add-folder"): void;
 }>();
 
 const subTab = ref<SubTab>(props.dockwatchEnabled ? "ports" : "worktrees");
@@ -88,6 +89,15 @@ function openConfirm(title: string, description: string, confirmLabel: string, a
           </button>
         </div>
         <button
+          v-if="subTab === 'worktrees' && worktreesEnabled"
+          type="button"
+          class="flex items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/15 px-2.5 py-1.5 text-xs font-medium text-sky-300 hover:bg-sky-500/25"
+          @click="emit('add-folder')"
+        >
+          <FolderPlus class="h-3.5 w-3.5" />
+          Add Folder
+        </button>
+        <button
           type="button"
           :disabled="loading"
           class="flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-elevated px-2.5 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800 disabled:opacity-50"
@@ -107,9 +117,7 @@ function openConfirm(title: string, description: string, confirmLabel: string, a
         class="rounded-full px-2.5 py-0.5 text-[11px] font-medium transition"
         :class="selectedUniverse === 'all' ? 'bg-sky-500/20 text-sky-300 ring-1 ring-sky-500/40' : 'bg-surface-panel text-zinc-400 hover:text-zinc-200'"
         @click="selectedUniverse = 'all'"
-      >
-        All
-      </button>
+      >All</button>
       <button
         v-for="u in universes"
         :key="u"
@@ -117,9 +125,7 @@ function openConfirm(title: string, description: string, confirmLabel: string, a
         class="rounded-full px-2.5 py-0.5 text-[11px] font-medium transition"
         :class="selectedUniverse === u ? 'bg-sky-500/20 text-sky-300 ring-1 ring-sky-500/40' : 'bg-surface-panel text-zinc-400 hover:text-zinc-200'"
         @click="selectedUniverse = u"
-      >
-        {{ u }}
-      </button>
+      >{{ u }}</button>
     </div>
 
     <div class="flex-1 overflow-y-auto p-6">
@@ -201,8 +207,15 @@ function openConfirm(title: string, description: string, confirmLabel: string, a
         <div v-if="!worktreesEnabled" class="p-8 text-center text-xs text-zinc-500">
           Enable the Git Worktrees extension in Settings → Extensions to manage worktrees.
         </div>
-        <div v-else-if="worktrees.length === 0" class="p-8 text-center text-xs text-zinc-500">
-          No Git worktrees found. Add Project Root Folders to a Custom Group to scan repositories.
+        <div v-else-if="worktrees.length === 0" class="flex flex-col items-center gap-3 p-8 text-center text-xs text-zinc-500">
+          <span>No Git worktrees found. Add a project folder to scan repositories and worktrees.</span>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/15 px-3 py-1.5 text-xs font-medium text-sky-300 hover:bg-sky-500/25"
+            @click="emit('add-folder')"
+          >
+            <FolderPlus class="h-3.5 w-3.5" /> Add Project Folder
+          </button>
         </div>
         <div v-else class="divide-y divide-border-subtle">
           <div v-for="wt in worktrees" :key="wt.path" class="flex items-center justify-between gap-4 px-4 py-3 text-xs">
@@ -229,14 +242,6 @@ function openConfirm(title: string, description: string, confirmLabel: string, a
       </div>
     </div>
 
-    <ConfirmDialog
-      :open="Boolean(confirmState)"
-      :title="confirmState?.title ?? ''"
-      :description="confirmState?.description ?? ''"
-      :confirm-label="confirmState?.confirmLabel ?? 'Confirm'"
-      variant="danger"
-      @confirm="confirmState?.onConfirm()"
-      @cancel="confirmState = null"
-    />
+    <ConfirmDialog :open="Boolean(confirmState)" :title="confirmState?.title ?? ''" :description="confirmState?.description ?? ''" :confirm-label="confirmState?.confirmLabel ?? 'Confirm'" variant="danger" @confirm="confirmState?.onConfirm()" @cancel="confirmState = null" />
   </div>
 </template>

@@ -184,7 +184,25 @@ func (s *DrydockService) GetDockwatchSnapshot() (domain.DockwatchSnapshot, error
 		snap.Emulators = emus
 	}
 	if store.IsEnabled(extensions.ExtWorktrees) {
-		wts, err := worktrees.ListWorktrees(ctx, scopes)
+		wtScopes := make([]domain.UniverseScope, 0, len(scopes)+len(snap.Processes))
+		wtScopes = append(wtScopes, scopes...)
+		home, _ := os.UserHomeDir()
+		seenDir := make(map[string]struct{})
+		for _, p := range snap.Processes {
+			dir := p.WorkingDir
+			if dir == "" || dir == "/" || dir == home {
+				continue
+			}
+			if _, ok := seenDir[dir]; ok {
+				continue
+			}
+			seenDir[dir] = struct{}{}
+			wtScopes = append(wtScopes, domain.UniverseScope{
+				Name:     p.Universe,
+				RootDirs: []string{dir},
+			})
+		}
+		wts, err := worktrees.ListWorktrees(ctx, wtScopes)
 		if err != nil {
 			return snap, err
 		}
