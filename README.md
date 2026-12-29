@@ -54,6 +54,11 @@ Visualize how **Localhost ports**, **Containers** (grouped by `Stack`, `Image`, 
   <img src="docs/screenshots/storage-prune.png" alt="Drydock Storage &amp; Maintenance View" width="100%" />
 </p>
 
+### Dockwatch — Local Dev Servers, Emulators & Git Worktrees (Opt-in Extension)
+<p align="center">
+  <img src="docs/screenshots/dockwatch.png" alt="Drydock Dockwatch View" width="100%" />
+</p>
+
 ---
 
 ## How to Use Drydock
