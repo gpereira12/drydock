@@ -4,8 +4,11 @@ import (
 	"bufio"
 	"context"
 	"drydock/internal/builds"
+	"drydock/internal/dockwatch"
 	"drydock/internal/domain"
+	"drydock/internal/extensions"
 	"drydock/internal/groups"
+	"drydock/internal/worktrees"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -14,21 +17,31 @@ import (
 
 // Server implements a lightweight stdio JSON-RPC 2.0 MCP server for Drydock.
 type Server struct {
-	engine     domain.ContainerEngine
-	runtime    domain.RuntimeManager
-	groupStore *groups.Store
-	builds     *builds.Runner
-	readOnly   bool
+	engine        domain.ContainerEngine
+	runtime       domain.RuntimeManager
+	groupStore    *groups.Store
+	extensions    *extensions.Store
+	builds        *builds.Runner
+	readOnly      bool
+	listProcesses func(context.Context, []domain.UniverseScope) ([]domain.LocalProcess, error)
+	listEmulators func(context.Context) ([]domain.EmulatorInfo, error)
+	listWorktrees func(context.Context, []domain.UniverseScope) ([]domain.WorktreeInfo, error)
+	killProcess   func(context.Context, int) error
 }
 
 // NewServer creates an MCP server backed by Drydock's domain ports.
 func NewServer(engine domain.ContainerEngine, rt domain.RuntimeManager, store *groups.Store, buildRunner *builds.Runner, readOnly bool) *Server {
 	return &Server{
-		engine:     engine,
-		runtime:    rt,
-		groupStore: store,
-		builds:     buildRunner,
-		readOnly:   readOnly,
+		engine:        engine,
+		runtime:       rt,
+		groupStore:    store,
+		extensions:    extensions.NewDefaultStore(),
+		builds:        buildRunner,
+		readOnly:      readOnly,
+		listProcesses: dockwatch.ListLocalProcesses,
+		listEmulators: dockwatch.ListEmulators,
+		listWorktrees: worktrees.ListWorktrees,
+		killProcess:   dockwatch.KillLocalProcess,
 	}
 }
 

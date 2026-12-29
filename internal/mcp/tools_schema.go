@@ -90,5 +90,26 @@ func (s *Server) tools() []toolDef {
 				},
 			},
 		},
+		{
+			Name:        "drydock_dockwatch_list",
+			Description: "Read-only preflight listing local listening processes, running emulators, and Git worktrees.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"universe": map[string]any{"type": "string", "description": "Optional Universe (group) name to filter results."},
+				},
+			},
+		},
+		{
+			Name:        "drydock_universe_cleanup",
+			Description: "Stop local dev servers belonging to a named Universe (disabled in --read-only mode or on read-only/deny groups).",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []string{"universe"},
+				"properties": map[string]any{
+					"universe": map[string]any{"type": "string"},
+				},
+			},
+		},
 	}
 }

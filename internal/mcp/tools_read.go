@@ -30,6 +30,10 @@ func (s *Server) callTool(ctx context.Context, name string, args map[string]any)
 		return s.handleCreateContainer(ctx, args)
 	case "drydock_start_build":
 		return s.handleStartBuild(args)
+	case "drydock_dockwatch_list":
+		return s.handleDockwatchList(ctx, args)
+	case "drydock_universe_cleanup":
+		return s.handleUniverseCleanup(ctx, args)
 	default:
 		return fmt.Sprintf("unknown tool: %s", name), true
 	}
