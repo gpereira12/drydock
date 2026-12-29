@@ -23,11 +23,16 @@ func (s *DrydockService) ExportConfig(theme, locale string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	extIDs, err := s.extensionStore().EnabledIDs()
+	if err != nil {
+		return "", err
+	}
 	bundle := domain.ConfigBundle{
-		Version: updater.Version,
-		Theme:   theme,
-		Locale:  locale,
-		Groups:  grps,
+		Version:           updater.Version,
+		Theme:             theme,
+		Locale:            locale,
+		Groups:            grps,
+		EnabledExtensions: extIDs,
 	}
 	data, err := json.MarshalIndent(bundle, "", "  ")
 	if err != nil {
@@ -58,6 +63,11 @@ func (s *DrydockService) ImportConfig() (domain.ConfigBundle, error) {
 	}
 	for _, g := range bundle.Groups {
 		if _, err := s.groups.Save(g); err != nil {
+			return domain.ConfigBundle{}, err
+		}
+	}
+	if bundle.EnabledExtensions != nil {
+		if err := s.extensionStore().SetEnabledIDs(bundle.EnabledExtensions); err != nil {
 			return domain.ConfigBundle{}, err
 		}
 	}

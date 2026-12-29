@@ -4,11 +4,14 @@ import (
 	"context"
 	"drydock/internal/builds"
 	"drydock/internal/docker"
+	"drydock/internal/dockwatch"
 	"drydock/internal/domain"
+	"drydock/internal/extensions"
 	"drydock/internal/groups"
 	rtpkg "drydock/internal/runtime"
 	"drydock/internal/terminal"
 	"drydock/internal/updater"
+	"drydock/internal/worktrees"
 	"encoding/json"
 	"errors"
 	"os"
@@ -21,6 +24,7 @@ type DrydockService struct {
 	dockerEng  *docker.Engine
 	runtime    domain.RuntimeManager
 	groups     *groups.Store
+	extensions *extensions.Store
 	builds     *builds.Runner
 	termBridge *terminal.Bridge
 	pickDir    func() (string, error)
@@ -42,6 +46,7 @@ func NewDrydockService(
 		dockerEng:  engine,
 		runtime:    rt,
 		groups:     groupStore,
+		extensions: extensions.NewDefaultStore(),
 		builds:     buildRunner,
 		termBridge: termBridge,
 	}
@@ -131,4 +136,99 @@ func (s *DrydockService) RunOneClickSetup() (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	return rtpkg.RunOneClickSetup(ctx)
+}
+
+func (s *DrydockService) extensionStore() *extensions.Store {
+	if s.extensions == nil {
+		s.extensions = extensions.NewDefaultStore()
+	}
+	return s.extensions
+}
+
+// ListExtensions returns the official extensions catalog and each extension's enabled state.
+func (s *DrydockService) ListExtensions() ([]domain.ExtensionInfo, error) {
+	return s.extensionStore().List()
+}
+
+// SetExtensionEnabled enables or disables an official extension and returns the updated catalog.
+func (s *DrydockService) SetExtensionEnabled(id string, enabled bool) ([]domain.ExtensionInfo, error) {
+	return s.extensionStore().SetEnabled(id, enabled)
+}
+
+// GetDockwatchSnapshot returns local processes, emulators, and Git worktrees for enabled extensions.
+func (s *DrydockService) GetDockwatchSnapshot() (domain.DockwatchSnapshot, error) {
+	snap := domain.DockwatchSnapshot{
+		Processes: []domain.LocalProcess{},
+		Emulators: []domain.EmulatorInfo{},
+		Worktrees: []domain.WorktreeInfo{},
+	}
+	scopes, err := s.universeScopes()
+	if err != nil {
+		return snap, err
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	store := s.extensionStore()
+	if store.IsEnabled(extensions.ExtDockwatch) {
+		procs, err := dockwatch.ListLocalProcesses(ctx, scopes)
+		if err != nil {
+			return snap, err
+		}
+		emus, err := dockwatch.ListEmulators(ctx)
+		if err != nil {
+			return snap, err
+		}
+		snap.Processes = procs
+		snap.Emulators = emus
+	}
+	if store.IsEnabled(extensions.ExtWorktrees) {
+		wts, err := worktrees.ListWorktrees(ctx, scopes)
+		if err != nil {
+			return snap, err
+		}
+		snap.Worktrees = wts
+	}
+	return snap, nil
+}
+
+// KillLocalProcess safely terminates a user-owned local listening process.
+func (s *DrydockService) KillLocalProcess(pid int) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	return dockwatch.KillLocalProcess(ctx, pid)
+}
+
+// StopEmulator stops a running Android emulator or iOS simulator.
+func (s *DrydockService) StopEmulator(platform, id string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	return dockwatch.StopEmulator(ctx, platform, id)
+}
+
+// RemoveWorktree removes a non-main Git worktree inside repoRoot.
+func (s *DrydockService) RemoveWorktree(repoRoot, path string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	return worktrees.RemoveWorktree(ctx, repoRoot, path)
+}
+
+func (s *DrydockService) universeScopes() ([]domain.UniverseScope, error) {
+	if s.groups == nil {
+		return nil, nil
+	}
+	grps, err := s.groups.List()
+	if err != nil {
+		return nil, err
+	}
+	scopes := make([]domain.UniverseScope, 0, len(grps))
+	for _, g := range grps {
+		scopes = append(scopes, domain.UniverseScope{
+			Name:          g.Name,
+			RootDirs:      g.RootDirs,
+			MatchPatterns: g.MatchPatterns,
+		})
+	}
+	return scopes, nil
 }

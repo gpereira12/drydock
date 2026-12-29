@@ -20,10 +20,11 @@ type ContainerSummary struct {
 
 // ConfigBundle represents a portable Drydock settings snapshot (drydock-config.json).
 type ConfigBundle struct {
-	Version string           `json:"version"`
-	Theme   string           `json:"theme"`
-	Locale  string           `json:"locale"`
-	Groups  []ContainerGroup `json:"groups"`
+	Version           string           `json:"version"`
+	Theme             string           `json:"theme"`
+	Locale            string           `json:"locale"`
+	Groups            []ContainerGroup `json:"groups"`
+	EnabledExtensions []string         `json:"enabledExtensions"`
 }
 
 // PortMapping maps a host port to a container port.
@@ -77,6 +78,7 @@ type ContainerGroup struct {
 	Name           string   `json:"name"`
 	MatchPatterns  []string `json:"matchPatterns"`
 	ContainerNames []string `json:"containerNames"`
+	RootDirs       []string `json:"rootDirs"`
 	MCPPolicy      string   `json:"mcpPolicy"` // "read-write" (default) | "read-only" | "deny"
 }
 
