@@ -12,11 +12,12 @@ Drydock is designed for developers who want a **lightweight, 100% open-source, c
 | **Platforms** | **macOS, Windows, Linux** | macOS, Windows, Linux | **macOS only** | macOS & Linux |
 | **UI Memory Footprint** | **~45–75 MB** (Native WebView) | 500 MB – 2 GB+ (Electron) | Very low (native Swift/Go) | 0 MB (Terminal only) |
 | **Visual Container Management** | Clean enterprise UI + `Cmd+K` | Heavy UI with extensions/upsells | Clean native macOS UI | None (manual CLI) |
-| **Custom Container Groups & Batch Actions** | **Yes** (Stack / Image / Custom rules + Start/Stop All) | Compose stacks only | Compose stacks only | Manual CLI |
+| **Custom Container Groups & Universes** | **Yes** (Stack / Image / Custom rules + `rootDirs` Universes + Start/Stop All) | Compose stacks only | Compose stacks only | Manual CLI |
 | **2D Connectivity Map** | **Yes** (Opt-in lazy SVG: Localhost ↔ Containers ↔ Networks) | No | No | No |
+| **Local Dev Servers, Emulators & Git Worktrees** | **Yes** (**Opt-in Extensions**: Dockwatch TCP ports + Android/iOS emulators + Worktrees; zero overhead when disabled) | Separate paid extensions | No | Manual CLI |
 | **Live CPU / RAM & Disk (`df`) + Selective Prune** | **Yes** (including Build Cache + Images/Volumes) | Yes (heavy) | Yes | Manual CLI |
 | **Logs, Embedded Shell & Inspect** | **Yes** (Logs + `xterm.js` + Sub-tab Inspect with secret masking) | Yes | Yes | Multiple terminal tabs |
-| **Built-in AI MCP Server** | **Yes** (`drydock mcp`, 9 tools, `--read-only`, per-group policies) | Separate extension | No | No |
+| **Built-in AI MCP Server** | **Yes** (`drydock mcp`, 11 tools, `--read-only`, per-group policies, preflight & Universe cleanup) | Separate extension | No | No |
 | **Runtime Freedom** | Works with Colima, Linux Docker, Podman, WSL2, OrbStack & `ssh://` | Locked to its own VM | Locked to its own VM | macOS / Linux VM |
 
 ---

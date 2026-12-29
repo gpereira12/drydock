@@ -25,7 +25,7 @@
 
 **An open-source, cross-platform desktop client for Docker, Colima & Podman — built with Wails v3 (Go), Vue 3, and Tailwind CSS v4.**
 
-Drydock gives you a fast, lightweight visual interface (~45–75 MB RAM) over your existing container runtime (**Colima** on macOS, **Docker Engine / Podman** on Linux, **WSL2 / Named Pipe** on Windows, and **`ssh://` remote hosts**) — with custom container groups, a 2D connectivity map, live CPU/RAM telemetry, live log filtering, embedded `xterm.js` PTY terminal, Dockerfile/Compose builds, selective Build Cache prune, and a built-in **MCP server** with per-group security policies.
+Drydock gives you a fast, lightweight visual interface (~45–75 MB RAM) over your existing container runtime (**Colima** on macOS, **Docker Engine / Podman** on Linux, **WSL2 / Named Pipe** on Windows, and **`ssh://` remote hosts**) — with custom container groups (**Universes**), a 2D connectivity map, live CPU/RAM telemetry, live log filtering, embedded `xterm.js` PTY terminal, Dockerfile/Compose builds, selective Build Cache prune, opt-in **Extensions** (**Dockwatch** for local dev servers/ports & Android/iOS emulators, plus **Git Worktrees**), and a built-in **MCP server** with per-group security policies.
 
 > Curious how Drydock compares to **Docker Desktop**, **OrbStack**, and **Colima CLI**? See **[docs/COMPARISON.md](docs/COMPARISON.md)**.
 
@@ -58,16 +58,22 @@ Visualize how **Localhost ports**, **Containers** (grouped by `Stack`, `Image`, 
 
 ## How to Use Drydock
 
-1. **Containers & Grouping (`Stack` | `Image` | `Custom`):**
-   - Switch grouping modes in the top bar or click **New Group** to create custom folders with auto-match rules (e.g. `redis, postgres, nginx`).
+1. **Containers, Groups & Universes (`Stack` | `Image` | `Custom`):**
+   - Switch grouping modes in the top bar or click **New Group** to create custom folders with auto-match rules (e.g. `redis, postgres, nginx`) and optional **Project Root Folders (`rootDirs`)** to turn any group into a **Universe** that unifies its containers, local dev servers, and Git worktrees.
    - Use **Start All / Stop All / Restart All** on any group header to manage multiple services together.
    - Click **+ New Container** to spin up any image with automatic *Smart Pull*.
    - Click the **Hammer (Rebuild)** icon on any Compose container to rebuild that single service (`--no-deps`) with live BuildKit output.
-2. **Logs, Interactive Shell & Inspect:**
+2. **Opt-in Extensions Catalog (Zero Overhead by Default):**
+   - Open **Settings → Extensions** to enable **Dockwatch** or **Git Worktrees** on demand. Both are **disabled by default** (persisted in `~/.config/drydock/extensions.json`), so Drydock runs zero host/Git scans and loads zero extra UI chunks unless you opt in.
+3. **Dockwatch (Local Dev Servers, TCP Ports & Emulators) + Git Worktrees:**
+   - **Ports & Servers:** Inspect listening TCP dev servers with PID, RAM, working directory, and **Universe** badge — **Open in Browser** or **Stop** safely with confirmation.
+   - **Emulators:** View and stop running **Android** (`adb`) emulators and **iOS** (`xcrun simctl`) simulators.
+   - **Git Worktrees:** Browse worktrees discovered under your Universe `rootDirs` (branch, path, `Main` and dirty-file badges) and remove secondary worktrees cleanly (main worktrees are protected).
+4. **Logs, Interactive Shell & Inspect:**
    - Click the **Terminal** or **Inspect** icon on a container to open the slide-over drawer with **Logs**, embedded **`xterm.js` Terminal**, and **Inspect** (with automatic secret masking for `PASSWORD`/`SECRET`/`TOKEN` env vars).
-3. **Storage & Selective Maintenance:**
+5. **Storage & Selective Maintenance:**
    - Open **Storage & Prune** to inspect `/system/df`, selectively prune **Stopped Containers**, **Dangling Images**, **Unused Volumes**, or **Build Cache**, or delete individual images and volumes.
-4. **Keyboard-First (`Cmd+K` / `Ctrl+K`) & Multi-Language (`EN` / `PT` / `ES`):**
+6. **Keyboard-First (`Cmd+K` / `Ctrl+K`) & Multi-Language (`EN` / `PT` / `ES`):**
    - Press `Cmd+K` (`Ctrl+K` on Windows/Linux) anywhere to jump between views, open container logs/shell, or copy your MCP config.
    - Switch between **English**, **Português**, and **Español** directly from the sidebar.
 
@@ -81,8 +87,15 @@ Drydock follows **Clean Architecture (Policy vs. Detail)** so the UI never coupl
 ├── main.go                       # Wails v3 app wiring, main window & native System Tray
 ├── internal/
 │   ├── domain/                   # Pure interfaces (ContainerEngine, RuntimeManager) & DTOs
-│   ├── docker/                   # Socket auto-discovery + Docker Engine REST API client
+│   ├── docker/                   # Socket auto-discovery, Docker/Podman REST client & SSH tunnels
 │   ├── runtime/                  # Safe Colima lifecycle wrapper (status / start / stop)
+│   ├── builds/                   # BuildKit / Docker Compose runner
+│   ├── groups/                   # Custom groups (Universes) & SSH hosts JSON stores
+│   ├── extensions/               # Opt-in Extensions Catalog store (disabled by default)
+│   ├── dockwatch/                # Local TCP dev servers/ports & Android/iOS emulators
+│   ├── worktrees/                # Git worktree discovery & safe secondary removal
+│   ├── terminal/                 # Ephemeral localhost WebSocket PTY bridge
+│   ├── mcp/                      # Built-in stdio MCP server + per-group policy engine
 │   └── services/                 # Wails v3 typed RPC service exposed to Vue
 └── frontend/                     # Vue 3 + TypeScript + Tailwind CSS v4 + Wails bindings
 ```
@@ -165,8 +178,9 @@ Add it to **Cursor**, **Antigravity**, or **Claude Desktop**:
 }
 ```
 
-- Remove `--read-only` to allow AI agents to start/stop/restart containers and custom groups (`drydock_container_action`, `drydock_group_action`).
-- Available read tools: `drydock_runtime_status`, `drydock_list_containers`, `drydock_list_groups`, `drydock_get_logs`, `drydock_disk_usage`.
+- Remove `--read-only` to allow AI agents to start/stop/restart containers and custom groups (`drydock_container_action`, `drydock_group_action`, `drydock_create_container`, `drydock_start_build`) or clean up local dev servers in a Universe (`drydock_universe_cleanup`).
+- Available read/preflight tools: `drydock_runtime_status`, `drydock_list_containers`, `drydock_list_groups`, `drydock_get_logs`, `drydock_disk_usage`, and `drydock_dockwatch_list` (preflight listing of local TCP dev servers, running emulators, and Git worktrees, optionally filtered by `universe`).
+- **Per-group MCP policies (`read-write` | `read-only` | `deny`):** `drydock_dockwatch_list` excludes `deny` groups, and `drydock_universe_cleanup` refuses `--read-only` mode as well as any `read-only` or `deny` Universe group.
 
 ---
 

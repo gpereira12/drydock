@@ -16,7 +16,7 @@ flowchart TB
     classDef adapter fill:#451a03,stroke:#f59e0b,stroke-width:2px,color:#fffbeb
 
     subgraph Delivery ["Delivery Layer"]
-        VUE["Vue 3 + TypeScript + Tailwind v4\n(Native OS WebView • Lazy SVG 2D Map)"]:::ui
+        VUE["Vue 3 + TypeScript + Tailwind v4\n(Native OS WebView • Lazy 2D Map & Dockwatch)"]:::ui
         RPC["Wails v3 RPC + Events\n(internal/services)"]:::delivery
         MCP["MCP stdio Server + Policy Engine\n(internal/mcp — drydock mcp)"]:::delivery
         WS["Local WebSocket Terminal Bridge\n(internal/terminal — 127.0.0.1 + 256-bit token)"]:::delivery
@@ -31,6 +31,7 @@ flowchart TB
         RUNTIME["Colima CLI & 1-Click Onboarding\n(internal/runtime)"]:::adapter
         BUILDS["BuildKit / Compose Runner\n(internal/builds)"]:::adapter
         GROUPS["Local JSON Stores (groups.json / hosts.json)\n(internal/groups)"]:::adapter
+        EXT["Opt-in Extensions, Dockwatch & Worktrees\n(internal/extensions, dockwatch, worktrees)"]:::adapter
     end
 
     VUE <-->|"Typed Bindings & Events"| RPC
@@ -41,6 +42,7 @@ flowchart TB
     PORTS --> RUNTIME
     PORTS --> BUILDS
     PORTS --> GROUPS
+    PORTS --> EXT
 ```
 
 ---
@@ -76,18 +78,28 @@ flowchart TB
 - **Why:** Keeps interactive PTY streams smooth and decoupled from Wails RPC while ensuring no other machine on the network can reach the terminal session.
 
 ### Built-in `stdio` MCP Server + Per-Group Security Policies
-- **How it works:** The same `drydock` binary runs `drydock mcp [--read-only]` over JSON-RPC 2.0 stdio, exposing 9 tools to AI coding agents (Cursor, Antigravity, Claude Desktop). Every custom group supports an **MCP Policy**: `read-write`, `read-only`, or `deny` (strict precedence: `deny > read-only > read-write`).
-- **Why:** Zero hosting cost, 100% reuse of user groups, and deterministic guardrails so AI agents can restart dev containers while sensitive groups (like production databases) remain invisible or read-only.
+- **How it works:** The same `drydock` binary runs `drydock mcp [--read-only]` over JSON-RPC 2.0 stdio, exposing **11 tools** to AI coding agents (Cursor, Antigravity, Claude Desktop). Every custom group (Universe) supports an **MCP Policy**: `read-write`, `read-only`, or `deny` (strict precedence: `deny > read-only > read-write`).
+- **Preflight & Post-Task Cleanup:**
+  - `drydock_dockwatch_list`: Read-only preflight returning local listening TCP processes, running Android/iOS emulators, and Git worktrees (optionally filtered by `universe`, with `deny` groups excluded).
+  - `drydock_universe_cleanup`: Post-task cleanup that stops local dev servers belonging to a named `universe`. Blocked in `--read-only` mode and on any group with `read-only` or `deny` policy.
+- **Why:** Zero hosting cost, 100% reuse of user groups, and deterministic guardrails so AI agents can inspect environments and clean up dev servers while sensitive groups (like production databases) remain invisible or read-only.
+
+### Opt-in Extensions Catalog, Dockwatch, Worktrees & Universes
+- **Zero-Overhead Opt-In (`internal/extensions`):** Official extensions (`dockwatch`, `worktrees`) are **disabled by default** and persisted in `~/.config/drydock/extensions.json` (`0600`). When disabled, `GetDockwatchSnapshot` skips process, emulator, and worktree scanning entirely, the Dockwatch sidebar tab stays hidden, and `DockwatchView.vue` is never loaded (`defineAsyncComponent`).
+- **Universes (`rootDirs`):** Any `ContainerGroup` can declare project root directories (`rootDirs`) alongside container `matchPatterns`. Drydock matches local process working directories/commands and Git repositories against `rootDirs` to group **Containers + Local Dev Servers + Git Worktrees** under a single Universe.
+- **Dockwatch (`internal/dockwatch`):** Discovers local listening TCP processes (`lsof` + `ps` on Unix, PowerShell `Get-NetTCPConnection` on Windows) with RAM and working directory, plus running **Android** (`adb devices -l`) and **iOS** (`xcrun simctl list devices booted -j` on macOS) emulators.
+- **Git Worktrees (`internal/worktrees`):** Scans Universe `rootDirs` via `git -C <dir> worktree list --porcelain` with dirty-file counts and allows safe removal of secondary worktrees.
 
 ### Local-First Config Portability (`drydock-config.json`) instead of Cloud Accounts
-- **How it works:** Export and import theme, language, and custom groups via native OS file dialogs.
+- **How it works:** Export and import theme, language, custom groups (`rootDirs`, policies), and enabled extensions (`enabledExtensions`) via native OS file dialogs.
 - **Why:** Developers can sync their setup via dotfiles/Git/iCloud without creating accounts, sharing telemetry, or depending on an external cloud backend.
 
 ---
 
 ## 3. Security Invariants
 
-1. **No shell interpolation (`sh -c`):** All CLI invocations (`colima`, `docker build`, `docker compose`, `ssh`, `brew`) use `exec.CommandContext` with explicit static argument slices.
+1. **No shell interpolation (`sh -c`):** All CLI invocations (`colima`, `docker build`, `docker compose`, `ssh`, `brew`, `lsof`, `ps`, `adb`, `xcrun`, `git`) use `exec.CommandContext` with explicit static argument slices.
 2. **Strict SSH URI validation:** Rejects leading `-` option injection, shell metacharacters, paths, and invalid ports before spawning `ssh`.
-3. **Secret masking by default:** Container Inspect automatically masks `SECRET`, `PASSWORD`, `TOKEN`, `KEY`, `AUTH`, and `PRIVATE` environment variables until explicitly revealed.
-4. **Explicit confirmation:** Destructive or mutating container/group/prune actions require confirmation and display active loading state.
+3. **Host process, emulator & worktree guards:** `KillLocalProcess` rejects `pid <= 1`, self/parent PIDs, and processes not owned by the current user (`os.Getuid()`); `StopEmulator` validates IDs against `^[a-zA-Z0-9._-]+$`; `RemoveWorktree` refuses removing `IsMain` worktrees or paths outside `repoRoot`.
+4. **Secret masking by default:** Container Inspect automatically masks `SECRET`, `PASSWORD`, `TOKEN`, `KEY`, `AUTH`, and `PRIVATE` environment variables until explicitly revealed.
+5. **Explicit confirmation:** Destructive or mutating container/group/prune/Dockwatch/worktree actions require confirmation and display active loading state.
