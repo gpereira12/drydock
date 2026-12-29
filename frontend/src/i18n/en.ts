@@ -3,6 +3,8 @@ export const en = {
     containers: "Containers",
     storage: "Storage & Prune",
     builds: "Builds",
+    dockwatch: "Dockwatch",
+    extensions: "Extensions",
     commandPalette: "Command Palette",
     copyMcp: "Copy MCP Config",
     mcpCopied: "MCP Config Copied!",

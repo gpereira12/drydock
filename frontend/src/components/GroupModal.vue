@@ -20,6 +20,7 @@ const emit = defineEmits<{
 
 const name = ref("");
 const patternsInput = ref("");
+const rootDirsInput = ref("");
 const selectedNames = ref<string[]>([]);
 const mcpPolicy = ref<"read-write" | "read-only" | "deny">("read-write");
 
@@ -29,6 +30,7 @@ watch(
     if (!isOpen) return;
     name.value = grp?.name ?? "";
     patternsInput.value = (grp?.matchPatterns ?? []).join(", ");
+    rootDirsInput.value = (grp?.rootDirs ?? []).join(", ");
     selectedNames.value = [...(grp?.containerNames ?? [])];
     const p = grp?.mcpPolicy;
     mcpPolicy.value = p === "read-only" || p === "deny" ? p : "read-write";
@@ -53,12 +55,17 @@ function submit() {
     .split(",")
     .map((p) => p.trim())
     .filter(Boolean);
+  const rootDirs = rootDirsInput.value
+    .split(",")
+    .map((d) => d.trim())
+    .filter(Boolean);
 
   emit("save", {
     id: props.initialGroup?.id ?? "",
     name: trimmed,
     matchPatterns: patterns,
     containerNames: selectedNames.value,
+    rootDirs,
     mcpPolicy: mcpPolicy.value,
   });
 }
@@ -113,6 +120,21 @@ function submit() {
             type="text"
             placeholder="e.g. acme, broker, redis, nginx"
             class="mt-1.5 w-full rounded-lg border border-border-subtle bg-surface px-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:border-sky-500/60 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-zinc-300">
+            Project Root Folders (comma-separated)
+          </label>
+          <p class="mt-0.5 text-[11px] text-zinc-500">
+            Optional local directories used by Dockwatch &amp; Worktrees to group servers and Git worktrees into this Universe.
+          </p>
+          <input
+            v-model="rootDirsInput"
+            type="text"
+            placeholder="e.g. ~/Projects/acme-api, ~/Projects/acme-web"
+            class="mt-1.5 w-full rounded-lg border border-border-subtle bg-surface px-3 py-2 font-mono text-xs text-zinc-100 placeholder-zinc-500 focus:border-sky-500/60 focus:outline-none"
           />
         </div>
 

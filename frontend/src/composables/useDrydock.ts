@@ -1,4 +1,4 @@
-import { ref, shallowRef, watch, onMounted, onUnmounted } from "vue";
+import { computed, ref, shallowRef, watch, onMounted, onUnmounted } from "vue";
 import { Events } from "@wailsio/runtime";
 import * as DrydockService from "../../bindings/drydock/internal/services/drydockservice.js";
 import type {
@@ -12,6 +12,8 @@ import type {
   CreateContainerRequest,
   DiskUsage,
   DockerContextInfo,
+  DockwatchSnapshot,
+  ExtensionInfo,
   ImageSummary,
   PruneOptions,
   PruneResult,
@@ -21,7 +23,7 @@ import type {
   VolumeSummary,
 } from "../../bindings/drydock/internal/domain/models.js";
 
-export type ActiveTab = "containers" | "storage" | "builds";
+export type ActiveTab = "containers" | "storage" | "builds" | "dockwatch";
 
 export type ContainerActionType = "start" | "stop" | "restart" | "remove";
 
@@ -69,6 +71,19 @@ export function useDrydock() {
   const errorMessage = ref<string | null>(null);
   const pruneFeedback = ref<PruneResult | null>(null);
   const updateInfo = ref<UpdateInfo | null>(null);
+  const extensions = ref<ExtensionInfo[]>([]);
+  const dockwatchSnapshot = shallowRef<DockwatchSnapshot | null>(null);
+  const dockwatchLoading = ref(false);
+
+  const dockwatchEnabled = computed(() =>
+    extensions.value.some((e) => e.id === "dockwatch" && e.enabled)
+  );
+  const worktreesEnabled = computed(() =>
+    extensions.value.some((e) => e.id === "worktrees" && e.enabled)
+  );
+  const anyDockwatchTabEnabled = computed(
+    () => dockwatchEnabled.value || worktreesEnabled.value
+  );
 
   let timer: ReturnType<typeof setInterval> | null = null;
   let lastContainersFingerprint = "";
@@ -156,16 +171,23 @@ export function useDrydock() {
 
     errorMessage.value = null;
     try {
-      const [rt, groups, buildList, ctxList] = await Promise.all([
+      const [rt, groups, buildList, ctxList, extList] = await Promise.all([
         DrydockService.GetRuntimeStatus(),
         DrydockService.ListCustomGroups(),
         DrydockService.ListBuilds(),
         DrydockService.ListContexts(),
+        DrydockService.ListExtensions().catch(() => []),
       ]);
       runtime.value = rt;
       customGroups.value = groups ?? [];
       builds.value = buildList ?? [];
       contexts.value = ctxList ?? [];
+      extensions.value = extList ?? [];
+      if (!anyDockwatchTabEnabled.value && activeTab.value === "dockwatch") {
+        activeTab.value = "containers";
+      } else if (activeTab.value === "dockwatch" && anyDockwatchTabEnabled.value) {
+        void refreshDockwatch();
+      }
 
       if (rt.running) {
         const [list, df, stats, imgs, vols] = await Promise.all([
@@ -208,6 +230,9 @@ export function useDrydock() {
     }
 
     try {
+      if (activeTab.value === "dockwatch" && anyDockwatchTabEnabled.value) {
+        await refreshDockwatch();
+      }
       const rt = await DrydockService.GetRuntimeStatus();
       runtime.value = rt;
       if (!rt.running) {
@@ -534,6 +559,80 @@ export function useDrydock() {
     }
   }
 
+  async function refreshDockwatch(): Promise<void> {
+    if (!anyDockwatchTabEnabled.value) return;
+    dockwatchLoading.value = true;
+    try {
+      dockwatchSnapshot.value = await DrydockService.GetDockwatchSnapshot();
+    } catch (err) {
+      errorMessage.value = err instanceof Error ? err.message : String(err);
+    } finally {
+      dockwatchLoading.value = false;
+    }
+  }
+
+  async function toggleExtension(id: string, enabled: boolean): Promise<void> {
+    pendingAction.value = { target: `ext:${id}`, action: enabled ? "Enabling..." : "Disabling..." };
+    errorMessage.value = null;
+    try {
+      const updated = await DrydockService.SetExtensionEnabled(id, enabled);
+      extensions.value = updated ?? [];
+      if (!anyDockwatchTabEnabled.value && activeTab.value === "dockwatch") {
+        activeTab.value = "containers";
+        dockwatchSnapshot.value = null;
+      } else if (activeTab.value === "dockwatch" && anyDockwatchTabEnabled.value) {
+        await refreshDockwatch();
+      }
+    } catch (err) {
+      errorMessage.value = err instanceof Error ? err.message : String(err);
+    } finally {
+      pendingAction.value = null;
+    }
+  }
+
+  async function killLocalProcess(pid: number): Promise<void> {
+    pendingAction.value = { target: `pid:${pid}`, action: "Stopping..." };
+    errorMessage.value = null;
+    try {
+      await DrydockService.KillLocalProcess(pid);
+      await refreshDockwatch();
+    } catch (err) {
+      errorMessage.value = err instanceof Error ? err.message : String(err);
+    } finally {
+      pendingAction.value = null;
+    }
+  }
+
+  async function stopEmulator(platform: string, id: string): Promise<void> {
+    pendingAction.value = { target: `emu:${id}`, action: "Stopping..." };
+    errorMessage.value = null;
+    try {
+      await DrydockService.StopEmulator(platform, id);
+      await refreshDockwatch();
+    } catch (err) {
+      errorMessage.value = err instanceof Error ? err.message : String(err);
+    } finally {
+      pendingAction.value = null;
+    }
+  }
+
+  async function removeWorktree(repoRoot: string, path: string): Promise<void> {
+    pendingAction.value = { target: `wt:${path}`, action: "Removing..." };
+    errorMessage.value = null;
+    try {
+      await DrydockService.RemoveWorktree(repoRoot, path);
+      await refreshDockwatch();
+    } catch (err) {
+      errorMessage.value = err instanceof Error ? err.message : String(err);
+    } finally {
+      pendingAction.value = null;
+    }
+  }
+
+  async function openLocalPort(port: number): Promise<void> {
+    await DrydockService.OpenURL(`http://localhost:${port}`);
+  }
+
   onMounted(() => {
     void initLoad();
     if (!(typeof window !== "undefined" && window.location.search.includes("demo=1"))) {
@@ -625,6 +724,12 @@ export function useDrydock() {
     errorMessage,
     pruneFeedback,
     updateInfo,
+    extensions,
+    dockwatchEnabled,
+    worktreesEnabled,
+    anyDockwatchTabEnabled,
+    dockwatchSnapshot,
+    dockwatchLoading,
     refreshAll,
     manualRefresh,
     createContainer,
@@ -646,5 +751,11 @@ export function useDrydock() {
     getMCPConfig,
     openReleasePage,
     toggleColima,
+    refreshDockwatch,
+    toggleExtension,
+    killLocalProcess,
+    stopEmulator,
+    removeWorktree,
+    openLocalPort,
   };
 }

@@ -5,6 +5,8 @@ export const es: Messages = {
     containers: "Contenedores",
     storage: "Almacenamiento",
     builds: "Builds",
+    dockwatch: "Dockwatch",
+    extensions: "Extensiones",
     commandPalette: "Paleta de Comandos",
     copyMcp: "Copiar Config MCP",
     mcpCopied: "¡Config MCP Copiada!",

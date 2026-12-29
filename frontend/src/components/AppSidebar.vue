@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import {
+  Activity,
+  Blocks,
   Box,
   HardDrive,
   Hammer,
@@ -40,6 +42,7 @@ const props = defineProps<{
   colimaBusy: boolean;
   refreshing: boolean;
   hasExternalChanges: boolean;
+  showDockwatch?: boolean;
   getMcpConfig: () => Promise<string>;
 }>();
 
@@ -121,19 +124,26 @@ const emit = defineEmits<{
   (e: "toggle-colima", start: boolean): void;
   (e: "switch-context", host: string): void;
   (e: "open-palette"): void;
+  (e: "open-extensions"): void;
   (e: "open-update"): void;
   (e: "refresh"): void;
 }>();
 
-const navItems: {
+const baseNavItems: {
   id: ActiveTab;
-  labelKey: "containers" | "storage" | "builds";
+  labelKey: "containers" | "storage" | "builds" | "dockwatch";
   icon: typeof Box;
 }[] = [
   { id: "containers", labelKey: "containers", icon: Box },
   { id: "storage", labelKey: "storage", icon: HardDrive },
   { id: "builds", labelKey: "builds", icon: Hammer },
 ];
+
+const navItems = computed(() =>
+  props.showDockwatch
+    ? [...baseNavItems, { id: "dockwatch" as ActiveTab, labelKey: "dockwatch" as const, icon: Activity }]
+    : baseNavItems
+);
 </script>
 
 <template>
@@ -318,6 +328,17 @@ const navItems: {
             <Upload class="h-3 w-3 text-emerald-400" /> Import
           </button>
         </div>
+
+        <button
+          type="button"
+          class="flex w-full items-center justify-between rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800"
+          @click="settingsOpen = false; emit('open-extensions')"
+        >
+          <span class="flex items-center gap-2">
+            <Blocks class="h-3.5 w-3.5 text-sky-400" />
+            {{ t("nav", "extensions") }}
+          </span>
+        </button>
 
         <button
           type="button"

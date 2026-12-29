@@ -5,6 +5,8 @@ export const ptBR: Messages = {
     containers: "Containers",
     storage: "Armazenamento",
     builds: "Builds",
+    dockwatch: "Dockwatch",
+    extensions: "Extensões",
     commandPalette: "Paleta de Comandos",
     copyMcp: "Copiar Config MCP",
     mcpCopied: "Config MCP Copiada!",

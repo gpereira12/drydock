@@ -1,13 +1,18 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from "vue";
 import AppSidebar from "./components/AppSidebar.vue";
 import ContainersView from "./components/ContainersView.vue";
 import StorageView from "./components/StorageView.vue";
 import BuildsView from "./components/BuildsView.vue";
 import ContainerDrawer, { type DrawerTab } from "./components/ContainerDrawer.vue";
 import CommandPalette from "./components/CommandPalette.vue";
+import ExtensionsModal from "./components/ExtensionsModal.vue";
 import { useDrydock } from "./composables/useDrydock";
 import type { ContainerSummary } from "../bindings/drydock/internal/domain/models.js";
+
+const DockwatchView = defineAsyncComponent(
+  () => import("./components/DockwatchView.vue")
+);
 
 const {
   activeTab,
@@ -27,6 +32,12 @@ const {
   errorMessage,
   pruneFeedback,
   updateInfo,
+  extensions,
+  dockwatchEnabled,
+  worktreesEnabled,
+  anyDockwatchTabEnabled,
+  dockwatchSnapshot,
+  dockwatchLoading,
   manualRefresh,
   createContainer,
   runContainerAction,
@@ -46,11 +57,18 @@ const {
   getMCPConfig,
   openReleasePage,
   toggleColima,
+  refreshDockwatch,
+  toggleExtension,
+  killLocalProcess,
+  stopEmulator,
+  removeWorktree,
+  openLocalPort,
 } = useDrydock();
 
 const drawerContainer = ref<ContainerSummary | null>(null);
 const drawerTab = ref<DrawerTab>("logs");
 const paletteOpen = ref(false);
+const extensionsModalOpen = ref(false);
 
 function openDrawer(container: ContainerSummary, tab: DrawerTab) {
   drawerContainer.value = container;
@@ -103,10 +121,12 @@ const runningCount = computed(
       :colima-busy="pendingAction?.target === 'colima'"
       :refreshing="refreshing"
       :has-external-changes="hasExternalChanges"
+      :show-dockwatch="anyDockwatchTabEnabled"
       :get-mcp-config="getMCPConfig"
       @toggle-colima="toggleColima"
       @switch-context="switchContext"
       @open-palette="paletteOpen = true"
+      @open-extensions="extensionsModalOpen = true"
       @open-update="openReleasePage"
       @refresh="manualRefresh"
     />
@@ -149,7 +169,7 @@ const runningCount = computed(
       />
 
       <BuildsView
-        v-else
+        v-else-if="activeTab === 'builds'"
         :builds="builds"
         :live-logs="liveBuildLogs"
         :starting="pendingAction?.target === 'build-start'"
@@ -157,7 +177,29 @@ const runningCount = computed(
         :start-build="startBuild"
         :cancel-build="cancelBuild"
       />
+
+      <DockwatchView
+        v-else-if="activeTab === 'dockwatch' && anyDockwatchTabEnabled"
+        :snapshot="dockwatchSnapshot"
+        :loading="dockwatchLoading"
+        :dockwatch-enabled="dockwatchEnabled"
+        :worktrees-enabled="worktreesEnabled"
+        :pending-target="pendingAction?.target"
+        @refresh="refreshDockwatch"
+        @open-url="openLocalPort"
+        @kill-process="killLocalProcess"
+        @stop-emulator="stopEmulator"
+        @remove-worktree="removeWorktree"
+      />
     </main>
+
+    <ExtensionsModal
+      :open="extensionsModalOpen"
+      :extensions="extensions"
+      :busy-id="pendingAction?.target"
+      @toggle="toggleExtension"
+      @close="extensionsModalOpen = false"
+    />
 
     <ContainerDrawer
       :container="drawerContainer"
